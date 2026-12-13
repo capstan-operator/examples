@@ -1,0 +1,328 @@
+[
+  {
+    "apiVersion": "apiextensions.k8s.io/v1",
+    "kind": "CustomResourceDefinition",
+    "metadata": {
+      "name": "externalsecrets.secrets.acme.io"
+    },
+    "spec": {
+      "group": "secrets.acme.io",
+      "names": {
+        "kind": "ExternalSecret",
+        "listKind": "ExternalSecretList",
+        "plural": "externalsecrets",
+        "shortNames": [
+          "es"
+        ],
+        "singular": "externalsecret"
+      },
+      "scope": "Namespaced",
+      "versions": [
+        {
+          "additionalPrinterColumns": [
+            {
+              "jsonPath": ".status.conditions[?(@.type==\"Ready\")].status",
+              "name": "Ready",
+              "type": "string"
+            },
+            {
+              "jsonPath": ".metadata.creationTimestamp",
+              "name": "Age",
+              "type": "date"
+            }
+          ],
+          "name": "v1",
+          "schema": {
+            "openAPIV3Schema": {
+              "description": "ExternalSecret copies values from an outside secret store into a Kubernetes Secret.",
+              "properties": {
+                "apiVersion": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "metadata": {
+                  "type": "object"
+                },
+                "spec": {
+                  "description": "ExternalSecretSpec is the desired state of an ExternalSecret.",
+                  "properties": {
+                    "data": {
+                      "description": "Data maps one remote value to one key of the Secret.",
+                      "items": {
+                        "properties": {
+                          "remoteRef": {
+                            "description": "RemoteRef is the remote value to copy.",
+                            "properties": {
+                              "key": {
+                                "description": "Key is the name of the remote value.",
+                                "type": "string"
+                              },
+                              "property": {
+                                "description": "Property is the field to read inside the remote value.",
+                                "type": "string"
+                              },
+                              "version": {
+                                "description": "Version is the version of the remote value. When empty, the latest one is read.",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "property"
+                            ],
+                            "type": "object"
+                          },
+                          "secretKey": {
+                            "description": "SecretKey is the key of the Secret that receives the value.",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "secretKey"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "dataFrom": {
+                      "description": "DataFrom copies every property of a remote value as keys of the Secret.",
+                      "items": {
+                        "properties": {
+                          "key": {
+                            "description": "Key is the name of the remote value.",
+                            "type": "string"
+                          },
+                          "property": {
+                            "description": "Property is the field to read inside the remote value.",
+                            "type": "string"
+                          },
+                          "version": {
+                            "description": "Version is the version of the remote value. When empty, the latest one is read.",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "key"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "refreshInterval": {
+                      "default": "1h0m0s",
+                      "description": "RefreshInterval is how often the values are read again. Zero reads them once.",
+                      "type": "string"
+                    },
+                    "secretStoreRef": {
+                      "description": "SecretStoreRef names the SecretStore to read from.",
+                      "type": "string"
+                    },
+                    "target": {
+                      "default": {
+                        "creationPolicy": "Owner",
+                        "deletionPolicy": "Retain"
+                      },
+                      "description": "Target is the Secret to write.",
+                      "properties": {
+                        "creationPolicy": {
+                          "default": "Owner",
+                          "description": "CreationPolicy says who owns the Secret.",
+                          "enum": [
+                            "Owner",
+                            "Orphan",
+                            "Merge",
+                            "None"
+                          ],
+                          "type": "string"
+                        },
+                        "deletionPolicy": {
+                          "default": "Retain",
+                          "description": "DeletionPolicy says what happens to the Secret when the remote value is gone.",
+                          "enum": [
+                            "Delete",
+                            "Merge",
+                            "Retain"
+                          ],
+                          "type": "string"
+                        },
+                        "immutable": {
+                          "description": "Immutable makes the Secret immutable once written.",
+                          "type": "boolean"
+                        },
+                        "name": {
+                          "description": "Name of the Secret. Defaults to the name of the ExternalSecret.",
+                          "type": "string"
+                        },
+                        "template": {
+                          "additionalProperties": {
+                            "type": "string"
+                          },
+                          "description": "Template renders the keys of the Secret from the remote values.",
+                          "type": "object"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "secretStoreRef"
+                  ],
+                  "type": "object",
+                  "x-kubernetes-validations": [
+                    {
+                      "message": "data or dataFrom is required",
+                      "rule": "(has(self.data) ? size(self.data) : 0) + (has(self.dataFrom) ? size(self.dataFrom) : 0) \u003e 0"
+                    }
+                  ]
+                },
+                "status": {
+                  "description": "ExternalSecretStatus is the observed state of an ExternalSecret.",
+                  "properties": {
+                    "conditions": {
+                      "description": "Conditions are the latest observations of the resource.",
+                      "items": {
+                        "properties": {
+                          "lastTransitionTime": {
+                            "format": "date-time",
+                            "type": "string"
+                          },
+                          "message": {
+                            "maxLength": 32768,
+                            "type": "string"
+                          },
+                          "observedGeneration": {
+                            "format": "int64",
+                            "minimum": 0,
+                            "type": "integer"
+                          },
+                          "reason": {
+                            "maxLength": 1024,
+                            "minLength": 1,
+                            "pattern": "^[A-Za-z]([A-Za-z0-9_,:]*[A-Za-z0-9_])?$",
+                            "type": "string"
+                          },
+                          "status": {
+                            "enum": [
+                              "True",
+                              "False",
+                              "Unknown"
+                            ],
+                            "type": "string"
+                          },
+                          "type": {
+                            "maxLength": 316,
+                            "pattern": "^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*/)?(([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9])$",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "type",
+                          "status",
+                          "lastTransitionTime",
+                          "reason",
+                          "message"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array",
+                      "x-kubernetes-list-map-keys": [
+                        "type"
+                      ],
+                      "x-kubernetes-list-type": "map"
+                    },
+                    "observedGeneration": {
+                      "description": "ObservedGeneration is the generation of the spec that the operator last reconciled.",
+                      "format": "int64",
+                      "type": "integer"
+                    },
+                    "refreshTime": {
+                      "description": "RefreshTime is when the values were last read.",
+                      "format": "date-time",
+                      "type": "string"
+                    },
+                    "selector": {
+                      "description": "Selector selects the pods of the resource. The framework writes it for a resource that has Spec.Replicas and Status.Replicas, so HPA can scale it.",
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                }
+              },
+              "type": "object"
+            }
+          },
+          "served": true,
+          "storage": true,
+          "subresources": {
+            "status": {}
+          }
+        }
+      ]
+    }
+  },
+  {
+    "apiVersion": "apiextensions.k8s.io/v1",
+    "kind": "CustomResourceDefinition",
+    "metadata": {
+      "name": "secretstores.secrets.acme.io"
+    },
+    "spec": {
+      "group": "secrets.acme.io",
+      "names": {
+        "kind": "SecretStore",
+        "listKind": "SecretStoreList",
+        "plural": "secretstores",
+        "shortNames": [
+          "ss"
+        ],
+        "singular": "secretstore"
+      },
+      "scope": "Namespaced",
+      "versions": [
+        {
+          "name": "v1",
+          "schema": {
+            "openAPIV3Schema": {
+              "description": "SecretStore is a key-value API that holds the remote values.",
+              "properties": {
+                "apiVersion": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "metadata": {
+                  "type": "object"
+                },
+                "spec": {
+                  "description": "SecretStoreSpec is the desired state of a SecretStore.",
+                  "properties": {
+                    "server": {
+                      "description": "Server is the base URL of the key-value API.",
+                      "pattern": "^https?://",
+                      "type": "string"
+                    },
+                    "tokenSecretRef": {
+                      "description": "TokenSecretRef names the Secret whose \"token\" key authenticates to the API.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "server",
+                    "tokenSecretRef"
+                  ],
+                  "type": "object"
+                }
+              },
+              "type": "object"
+            }
+          },
+          "served": true,
+          "storage": true
+        }
+      ]
+    }
+  }
+]

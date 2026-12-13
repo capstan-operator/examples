@@ -1,0 +1,236 @@
+[
+  {
+    "apiVersion": "apiextensions.k8s.io/v1",
+    "kind": "CustomResourceDefinition",
+    "metadata": {
+      "name": "providerconfigs.compute.acme.io"
+    },
+    "spec": {
+      "group": "compute.acme.io",
+      "names": {
+        "kind": "ProviderConfig",
+        "listKind": "ProviderConfigList",
+        "plural": "providerconfigs",
+        "singular": "providerconfig"
+      },
+      "scope": "Namespaced",
+      "versions": [
+        {
+          "name": "v1",
+          "schema": {
+            "openAPIV3Schema": {
+              "description": "ProviderConfig says where the provider is and which Secret holds its token.",
+              "properties": {
+                "apiVersion": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "metadata": {
+                  "type": "object"
+                },
+                "spec": {
+                  "description": "ProviderConfigSpec is the desired state of a ProviderConfig.",
+                  "properties": {
+                    "endpoint": {
+                      "description": "Endpoint is the base URL of the provider API.",
+                      "pattern": "^https?://",
+                      "type": "string"
+                    },
+                    "secretRef": {
+                      "description": "SecretRef names the Secret whose \"token\" key authenticates to the provider.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "endpoint",
+                    "secretRef"
+                  ],
+                  "type": "object"
+                }
+              },
+              "type": "object"
+            }
+          },
+          "served": true,
+          "storage": true
+        }
+      ]
+    }
+  },
+  {
+    "apiVersion": "apiextensions.k8s.io/v1",
+    "kind": "CustomResourceDefinition",
+    "metadata": {
+      "name": "virtualmachines.compute.acme.io"
+    },
+    "spec": {
+      "group": "compute.acme.io",
+      "names": {
+        "kind": "VirtualMachine",
+        "listKind": "VirtualMachineList",
+        "plural": "virtualmachines",
+        "shortNames": [
+          "vm"
+        ],
+        "singular": "virtualmachine"
+      },
+      "scope": "Namespaced",
+      "versions": [
+        {
+          "additionalPrinterColumns": [
+            {
+              "jsonPath": ".status.conditions[?(@.type==\"Ready\")].status",
+              "name": "Ready",
+              "type": "string"
+            },
+            {
+              "jsonPath": ".status.phase",
+              "name": "Phase",
+              "type": "string"
+            },
+            {
+              "jsonPath": ".metadata.creationTimestamp",
+              "name": "Age",
+              "type": "date"
+            }
+          ],
+          "name": "v1",
+          "schema": {
+            "openAPIV3Schema": {
+              "description": "VirtualMachine is a machine created by an outside provider.",
+              "properties": {
+                "apiVersion": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "metadata": {
+                  "type": "object"
+                },
+                "spec": {
+                  "description": "VirtualMachineSpec is the desired state of a VirtualMachine.",
+                  "properties": {
+                    "cpu": {
+                      "description": "CPU is the number of virtual CPUs.",
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    "image": {
+                      "description": "Image is the machine image to boot.",
+                      "type": "string"
+                    },
+                    "memory": {
+                      "description": "Memory is the amount of memory, such as 2Gi.",
+                      "type": "string"
+                    },
+                    "providerRef": {
+                      "description": "ProviderRef names the ProviderConfig to create the machine with.",
+                      "type": "string",
+                      "x-kubernetes-validations": [
+                        {
+                          "message": "providerRef is immutable",
+                          "rule": "self == oldSelf"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "image",
+                    "cpu",
+                    "memory",
+                    "providerRef"
+                  ],
+                  "type": "object"
+                },
+                "status": {
+                  "description": "VirtualMachineStatus is the observed state of a VirtualMachine.",
+                  "properties": {
+                    "conditions": {
+                      "description": "Conditions are the latest observations of the resource.",
+                      "items": {
+                        "properties": {
+                          "lastTransitionTime": {
+                            "format": "date-time",
+                            "type": "string"
+                          },
+                          "message": {
+                            "maxLength": 32768,
+                            "type": "string"
+                          },
+                          "observedGeneration": {
+                            "format": "int64",
+                            "minimum": 0,
+                            "type": "integer"
+                          },
+                          "reason": {
+                            "maxLength": 1024,
+                            "minLength": 1,
+                            "pattern": "^[A-Za-z]([A-Za-z0-9_,:]*[A-Za-z0-9_])?$",
+                            "type": "string"
+                          },
+                          "status": {
+                            "enum": [
+                              "True",
+                              "False",
+                              "Unknown"
+                            ],
+                            "type": "string"
+                          },
+                          "type": {
+                            "maxLength": 316,
+                            "pattern": "^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*/)?(([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9])$",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "type",
+                          "status",
+                          "lastTransitionTime",
+                          "reason",
+                          "message"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array",
+                      "x-kubernetes-list-map-keys": [
+                        "type"
+                      ],
+                      "x-kubernetes-list-type": "map"
+                    },
+                    "id": {
+                      "description": "ID is the provider's identifier for the machine.",
+                      "type": "string"
+                    },
+                    "observedGeneration": {
+                      "description": "ObservedGeneration is the generation of the spec that the operator last reconciled.",
+                      "format": "int64",
+                      "type": "integer"
+                    },
+                    "phase": {
+                      "description": "Phase is the provider's state of the machine.",
+                      "type": "string"
+                    },
+                    "selector": {
+                      "description": "Selector selects the pods of the resource. The framework writes it for a resource that has Spec.Replicas and Status.Replicas, so HPA can scale it.",
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                }
+              },
+              "type": "object"
+            }
+          },
+          "served": true,
+          "storage": true,
+          "subresources": {
+            "status": {}
+          }
+        }
+      ]
+    }
+  }
+]

@@ -1,0 +1,210 @@
+[
+  {
+    "apiVersion": "apiextensions.k8s.io/v1",
+    "kind": "CustomResourceDefinition",
+    "metadata": {
+      "name": "postgreses.db.acme.io"
+    },
+    "spec": {
+      "group": "db.acme.io",
+      "names": {
+        "kind": "Postgres",
+        "listKind": "PostgresList",
+        "plural": "postgreses",
+        "shortNames": [
+          "pg"
+        ],
+        "singular": "postgres"
+      },
+      "scope": "Namespaced",
+      "versions": [
+        {
+          "additionalPrinterColumns": [
+            {
+              "jsonPath": ".status.conditions[?(@.type==\"Ready\")].status",
+              "name": "Ready",
+              "type": "string"
+            },
+            {
+              "jsonPath": ".status.endpoint",
+              "name": "Endpoint",
+              "type": "string"
+            },
+            {
+              "jsonPath": ".metadata.creationTimestamp",
+              "name": "Age",
+              "type": "date"
+            }
+          ],
+          "name": "v1",
+          "schema": {
+            "openAPIV3Schema": {
+              "description": "Postgres is a PostgreSQL server managed by the operator.",
+              "properties": {
+                "apiVersion": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "metadata": {
+                  "type": "object"
+                },
+                "spec": {
+                  "default": {
+                    "database": "app",
+                    "replicas": 1,
+                    "storage": "10Gi",
+                    "version": "17"
+                  },
+                  "description": "PostgresSpec is the desired state of a Postgres.",
+                  "properties": {
+                    "database": {
+                      "default": "app",
+                      "description": "Database is the name of the database created at first start.",
+                      "pattern": "^[a-z][a-z0-9_]*$",
+                      "type": "string"
+                    },
+                    "image": {
+                      "description": "Image is the container image. When empty, the operator writes the image of the registry it runs with.",
+                      "type": "string"
+                    },
+                    "passwordSecret": {
+                      "description": "PasswordSecret names a Secret in the same namespace that holds the password under the key password. When empty, the operator makes one.",
+                      "type": "string"
+                    },
+                    "paused": {
+                      "description": "Paused freezes the server: nothing is applied while it is true.",
+                      "type": "boolean"
+                    },
+                    "replicas": {
+                      "default": 1,
+                      "description": "Replicas is the number of PostgreSQL pods.",
+                      "format": "int32",
+                      "maximum": 3,
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    "storage": {
+                      "anyOf": [
+                        {
+                          "type": "integer"
+                        },
+                        {
+                          "type": "string"
+                        }
+                      ],
+                      "default": "10Gi",
+                      "description": "Storage is the size of the data volume. It may grow, never shrink.",
+                      "pattern": "^(\\+|-)?(([0-9]+(\\.[0-9]*)?)|(\\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\\+|-)?(([0-9]+(\\.[0-9]*)?)|(\\.[0-9]+))))?$",
+                      "x-kubernetes-int-or-string": true
+                    },
+                    "version": {
+                      "default": "17",
+                      "description": "Version is the PostgreSQL major version. It cannot change.",
+                      "enum": [
+                        "16",
+                        "17"
+                      ],
+                      "type": "string",
+                      "x-kubernetes-validations": [
+                        {
+                          "message": "version is immutable",
+                          "rule": "self == oldSelf"
+                        }
+                      ]
+                    }
+                  },
+                  "type": "object",
+                  "x-kubernetes-validations": [
+                    {
+                      "message": "storage cannot shrink",
+                      "rule": "quantity(string(self.storage)).compareTo(quantity(string(oldSelf.storage))) \u003e= 0"
+                    }
+                  ]
+                },
+                "status": {
+                  "description": "PostgresStatus is the observed state of a Postgres.",
+                  "properties": {
+                    "conditions": {
+                      "description": "Conditions are the latest observations of the resource.",
+                      "items": {
+                        "properties": {
+                          "lastTransitionTime": {
+                            "format": "date-time",
+                            "type": "string"
+                          },
+                          "message": {
+                            "maxLength": 32768,
+                            "type": "string"
+                          },
+                          "observedGeneration": {
+                            "format": "int64",
+                            "minimum": 0,
+                            "type": "integer"
+                          },
+                          "reason": {
+                            "maxLength": 1024,
+                            "minLength": 1,
+                            "pattern": "^[A-Za-z]([A-Za-z0-9_,:]*[A-Za-z0-9_])?$",
+                            "type": "string"
+                          },
+                          "status": {
+                            "enum": [
+                              "True",
+                              "False",
+                              "Unknown"
+                            ],
+                            "type": "string"
+                          },
+                          "type": {
+                            "maxLength": 316,
+                            "pattern": "^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*/)?(([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9])$",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "type",
+                          "status",
+                          "lastTransitionTime",
+                          "reason",
+                          "message"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array",
+                      "x-kubernetes-list-map-keys": [
+                        "type"
+                      ],
+                      "x-kubernetes-list-type": "map"
+                    },
+                    "endpoint": {
+                      "description": "Endpoint is the address that clients connect to.",
+                      "type": "string"
+                    },
+                    "observedGeneration": {
+                      "description": "ObservedGeneration is the generation of the spec that the operator last reconciled.",
+                      "format": "int64",
+                      "type": "integer"
+                    },
+                    "selector": {
+                      "description": "Selector selects the pods of the resource. The framework writes it for a resource that has Spec.Replicas and Status.Replicas, so HPA can scale it.",
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                }
+              },
+              "type": "object"
+            }
+          },
+          "served": true,
+          "storage": true,
+          "subresources": {
+            "status": {}
+          }
+        }
+      ]
+    }
+  }
+]

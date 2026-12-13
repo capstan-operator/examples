@@ -1,0 +1,235 @@
+[
+  {
+    "apiVersion": "apiextensions.k8s.io/v1",
+    "kind": "CustomResourceDefinition",
+    "metadata": {
+      "name": "networkblocks.net.acme.io"
+    },
+    "spec": {
+      "group": "net.acme.io",
+      "names": {
+        "kind": "NetworkBlock",
+        "listKind": "NetworkBlockList",
+        "plural": "networkblocks",
+        "shortNames": [
+          "nb"
+        ],
+        "singular": "networkblock"
+      },
+      "scope": "Cluster",
+      "versions": [
+        {
+          "additionalPrinterColumns": [
+            {
+              "jsonPath": ".status.conditions[?(@.type==\"Ready\")].status",
+              "name": "Ready",
+              "type": "string"
+            },
+            {
+              "jsonPath": ".spec.direction",
+              "name": "Direction",
+              "type": "string"
+            },
+            {
+              "jsonPath": ".status.ranges",
+              "name": "Ranges",
+              "type": "integer"
+            },
+            {
+              "jsonPath": ".status.policies",
+              "name": "Policies",
+              "type": "integer"
+            },
+            {
+              "jsonPath": ".metadata.creationTimestamp",
+              "name": "Age",
+              "type": "date"
+            }
+          ],
+          "name": "v1",
+          "schema": {
+            "openAPIV3Schema": {
+              "description": "NetworkBlock blocks traffic from or to IP ranges in the selected namespaces.",
+              "properties": {
+                "apiVersion": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "metadata": {
+                  "type": "object"
+                },
+                "spec": {
+                  "description": "NetworkBlockSpec is the desired state of a NetworkBlock.",
+                  "properties": {
+                    "block": {
+                      "description": "Block lists the ranges to block, from 1 to 50 entries.",
+                      "items": {
+                        "properties": {
+                          "cidr": {
+                            "description": "CIDR is an IPv4 range.",
+                            "pattern": "^((25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\\.){3}(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])/(3[0-2]|[12]?[0-9])$",
+                            "type": "string"
+                          },
+                          "provider": {
+                            "description": "Provider is a cloud provider that publishes its ranges.",
+                            "enum": [
+                              "aws",
+                              "google",
+                              "cloudflare"
+                            ],
+                            "type": "string"
+                          },
+                          "regions": {
+                            "description": "Regions limits the provider ranges to these regions.",
+                            "items": {
+                              "type": "string"
+                            },
+                            "type": "array"
+                          },
+                          "services": {
+                            "description": "Services limits the provider ranges to these services.",
+                            "items": {
+                              "type": "string"
+                            },
+                            "type": "array"
+                          }
+                        },
+                        "type": "object",
+                        "x-kubernetes-validations": [
+                          {
+                            "message": "Set either provider or cidr.",
+                            "rule": "has(self.provider) != has(self.cidr)"
+                          },
+                          {
+                            "message": "Regions and services need a provider.",
+                            "rule": "has(self.provider) || (!has(self.regions) \u0026\u0026 !has(self.services))"
+                          }
+                        ]
+                      },
+                      "maxItems": 50,
+                      "minItems": 1,
+                      "type": "array"
+                    },
+                    "direction": {
+                      "default": "ingress",
+                      "description": "Direction is the traffic that is blocked: ingress, egress or both.",
+                      "enum": [
+                        "ingress",
+                        "egress",
+                        "both"
+                      ],
+                      "type": "string"
+                    },
+                    "namespaces": {
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "Namespaces are the labels of the namespaces that get the block. Empty selects every namespace.",
+                      "type": "object"
+                    },
+                    "pods": {
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "Pods are the labels of the pods that the block covers. Empty selects every pod.",
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "block"
+                  ],
+                  "type": "object"
+                },
+                "status": {
+                  "description": "NetworkBlockStatus is the observed state of a NetworkBlock.",
+                  "properties": {
+                    "conditions": {
+                      "description": "Conditions are the latest observations of the resource.",
+                      "items": {
+                        "properties": {
+                          "lastTransitionTime": {
+                            "format": "date-time",
+                            "type": "string"
+                          },
+                          "message": {
+                            "maxLength": 32768,
+                            "type": "string"
+                          },
+                          "observedGeneration": {
+                            "format": "int64",
+                            "minimum": 0,
+                            "type": "integer"
+                          },
+                          "reason": {
+                            "maxLength": 1024,
+                            "minLength": 1,
+                            "pattern": "^[A-Za-z]([A-Za-z0-9_,:]*[A-Za-z0-9_])?$",
+                            "type": "string"
+                          },
+                          "status": {
+                            "enum": [
+                              "True",
+                              "False",
+                              "Unknown"
+                            ],
+                            "type": "string"
+                          },
+                          "type": {
+                            "maxLength": 316,
+                            "pattern": "^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*/)?(([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9])$",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "type",
+                          "status",
+                          "lastTransitionTime",
+                          "reason",
+                          "message"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array",
+                      "x-kubernetes-list-map-keys": [
+                        "type"
+                      ],
+                      "x-kubernetes-list-type": "map"
+                    },
+                    "observedGeneration": {
+                      "description": "ObservedGeneration is the generation of the spec that the operator last reconciled.",
+                      "format": "int64",
+                      "type": "integer"
+                    },
+                    "policies": {
+                      "description": "Policies is the number of NetworkPolicies the block owns.",
+                      "format": "int32",
+                      "type": "integer"
+                    },
+                    "ranges": {
+                      "description": "Ranges is the number of ranges left after merging.",
+                      "format": "int32",
+                      "type": "integer"
+                    },
+                    "selector": {
+                      "description": "Selector selects the pods of the resource. The framework writes it for a resource that has Spec.Replicas and Status.Replicas, so HPA can scale it.",
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                }
+              },
+              "type": "object"
+            }
+          },
+          "served": true,
+          "storage": true,
+          "subresources": {
+            "status": {}
+          }
+        }
+      ]
+    }
+  }
+]
