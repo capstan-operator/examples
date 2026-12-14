@@ -28,7 +28,11 @@ spec:
 ## Deploy
 
 ```sh
+kind create cluster --name team-operator --config kind.yaml --kubeconfig bin/kubeconfig
+export KUBECONFIG=$PWD/bin/kubeconfig
+
 docker build -t team-operator:dev .
+kind load docker-image team-operator:dev --name team-operator
 capstan build --out=deploy
 
 kubectl create namespace team-operator
@@ -121,7 +125,7 @@ Delete a team and its namespace goes:
 
 ```sh
 kubectl delete team beta
-kubectl get ns | grep team-
+kubectl get ns | grep -E '^team-(alpha|beta) '
 ```
 
 ```text
