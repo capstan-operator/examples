@@ -1,0 +1,209 @@
+[
+  {
+    "apiVersion": "apiextensions.k8s.io/v1",
+    "kind": "CustomResourceDefinition",
+    "metadata": {
+      "name": "teams.platform.acme.io"
+    },
+    "spec": {
+      "group": "platform.acme.io",
+      "names": {
+        "kind": "Team",
+        "listKind": "TeamList",
+        "plural": "teams",
+        "singular": "team"
+      },
+      "scope": "Cluster",
+      "versions": [
+        {
+          "additionalPrinterColumns": [
+            {
+              "jsonPath": ".status.conditions[?(@.type==\"Ready\")].status",
+              "name": "Ready",
+              "type": "string"
+            },
+            {
+              "jsonPath": ".status.namespace",
+              "name": "Namespace",
+              "type": "string"
+            },
+            {
+              "jsonPath": ".metadata.creationTimestamp",
+              "name": "Age",
+              "type": "date"
+            }
+          ],
+          "name": "v1alpha1",
+          "schema": {
+            "openAPIV3Schema": {
+              "description": "Team is a group of people with a namespace of their own.",
+              "properties": {
+                "apiVersion": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "metadata": {
+                  "type": "object"
+                },
+                "spec": {
+                  "description": "TeamSpec is the desired state of a Team.",
+                  "properties": {
+                    "allowFrom": {
+                      "description": "AllowFrom lists the teams whose namespaces may reach the team namespace.",
+                      "items": {
+                        "maxLength": 57,
+                        "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$",
+                        "type": "string"
+                      },
+                      "maxItems": 50,
+                      "type": "array"
+                    },
+                    "members": {
+                      "description": "Members are the users who may edit the objects of the team namespace.",
+                      "items": {
+                        "maxLength": 253,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "maxItems": 100,
+                      "minItems": 1,
+                      "type": "array"
+                    },
+                    "quota": {
+                      "default": {
+                        "cpu": "4",
+                        "memory": "8Gi"
+                      },
+                      "description": "Quota limits what the team namespace may use.",
+                      "properties": {
+                        "cpu": {
+                          "anyOf": [
+                            {
+                              "type": "integer"
+                            },
+                            {
+                              "type": "string"
+                            }
+                          ],
+                          "default": "4",
+                          "description": "CPU is the total CPU limit of the namespace.",
+                          "pattern": "^(\\+|-)?(([0-9]+(\\.[0-9]*)?)|(\\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\\+|-)?(([0-9]+(\\.[0-9]*)?)|(\\.[0-9]+))))?$",
+                          "x-kubernetes-int-or-string": true
+                        },
+                        "memory": {
+                          "anyOf": [
+                            {
+                              "type": "integer"
+                            },
+                            {
+                              "type": "string"
+                            }
+                          ],
+                          "default": "8Gi",
+                          "description": "Memory is the total memory limit of the namespace.",
+                          "pattern": "^(\\+|-)?(([0-9]+(\\.[0-9]*)?)|(\\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\\+|-)?(([0-9]+(\\.[0-9]*)?)|(\\.[0-9]+))))?$",
+                          "x-kubernetes-int-or-string": true
+                        }
+                      },
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "members"
+                  ],
+                  "type": "object"
+                },
+                "status": {
+                  "description": "TeamStatus is the observed state of a Team.",
+                  "properties": {
+                    "conditions": {
+                      "description": "Conditions are the latest observations of the resource.",
+                      "items": {
+                        "properties": {
+                          "lastTransitionTime": {
+                            "format": "date-time",
+                            "type": "string"
+                          },
+                          "message": {
+                            "maxLength": 32768,
+                            "type": "string"
+                          },
+                          "observedGeneration": {
+                            "format": "int64",
+                            "minimum": 0,
+                            "type": "integer"
+                          },
+                          "reason": {
+                            "maxLength": 1024,
+                            "minLength": 1,
+                            "pattern": "^[A-Za-z]([A-Za-z0-9_,:]*[A-Za-z0-9_])?$",
+                            "type": "string"
+                          },
+                          "status": {
+                            "enum": [
+                              "True",
+                              "False",
+                              "Unknown"
+                            ],
+                            "type": "string"
+                          },
+                          "type": {
+                            "maxLength": 316,
+                            "pattern": "^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*/)?(([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9])$",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "type",
+                          "status",
+                          "lastTransitionTime",
+                          "reason",
+                          "message"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array",
+                      "x-kubernetes-list-map-keys": [
+                        "type"
+                      ],
+                      "x-kubernetes-list-type": "map"
+                    },
+                    "namespace": {
+                      "description": "Namespace is the namespace of the team.",
+                      "type": "string"
+                    },
+                    "observedGeneration": {
+                      "description": "ObservedGeneration is the generation of the spec that the operator last reconciled.",
+                      "format": "int64",
+                      "type": "integer"
+                    },
+                    "selector": {
+                      "description": "Selector selects the pods of the resource. The framework writes it for a resource that has Spec.Replicas and Status.Replicas, so HPA can scale it.",
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                }
+              },
+              "type": "object",
+              "x-kubernetes-validations": [
+                {
+                  "fieldPath": ".metadata",
+                  "message": "The name must be a DNS label of at most 57 characters.",
+                  "rule": "self.metadata.name.size() \u003c= 57 \u0026\u0026 self.metadata.name.matches('^[a-z0-9]([-a-z0-9]*[a-z0-9])?$')"
+                }
+              ]
+            }
+          },
+          "served": true,
+          "storage": true,
+          "subresources": {
+            "status": {}
+          }
+        }
+      ]
+    }
+  }
+]
