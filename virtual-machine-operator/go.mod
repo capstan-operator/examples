@@ -3,7 +3,7 @@ module virtual-machine-operator
 go 1.27
 
 require (
-	github.com/capstan-operator/capstan v0.1.5
+	github.com/capstan-operator/capstan v0.1.6
 	k8s.io/api v0.37.3
 	k8s.io/apimachinery v0.37.3
 )
