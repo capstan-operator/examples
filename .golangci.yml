@@ -16,6 +16,8 @@ linters:
           disabled: true
         - name: exported
           disabled: true
+        - name: unused-parameter
+          disabled: true
   exclusions:
     paths:
       - testdata
