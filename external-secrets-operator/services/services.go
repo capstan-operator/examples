@@ -16,7 +16,7 @@ type Services struct {
 }
 
 // New builds Services that call out with the HTTP client of the application.
-func New(env *operator.Env, app *operator.App) Services {
+func New(_ *operator.Env, app *operator.App) Services {
 	return Services{HTTP: app.HTTP()}
 }
 

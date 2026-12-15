@@ -14,7 +14,7 @@ type Services struct {
 }
 
 // New reads the services from the environment.
-func New(env *operator.Env, app *operator.App) Services {
+func New(env *operator.Env, _ *operator.App) Services {
 	return Services{Registry: env.String("POSTGRES_REGISTRY", "")}
 }
 

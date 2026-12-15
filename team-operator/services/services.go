@@ -11,7 +11,7 @@ import (
 type Services struct{}
 
 // New builds the services from the environment.
-func New(env *operator.Env, app *operator.App) Services {
+func New(_ *operator.Env, _ *operator.App) Services {
 	return Services{}
 }
 

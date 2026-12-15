@@ -7,7 +7,7 @@ import (
 	"team-operator/api/v1alpha1"
 )
 
-func Reconcile(r *operator.Request, team *v1alpha1.Team) *operator.Result {
+func Reconcile(_ *operator.Request, team *v1alpha1.Team) *operator.Result {
 	team.Status.Namespace = namespaceName(team.Name)
 
 	return operator.Apply(
