@@ -11,7 +11,7 @@ import (
 )
 
 // Controllers lists the controllers.
-func Controllers(c *operator.Router, cfg *operator.Config) {
+func Controllers(c *operator.Router, _ *operator.Config) {
 	c.Reconcile(networkblock.Reconcile).
 		Owns[networkingv1.NetworkPolicy]().
 		Watches[corev1.Namespace]()

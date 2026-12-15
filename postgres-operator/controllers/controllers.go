@@ -10,7 +10,7 @@ import (
 )
 
 // Controllers lists the controllers.
-func Controllers(c *operator.Router, cfg *operator.Config) {
+func Controllers(c *operator.Router, _ *operator.Config) {
 	c.Reconcile(postgres.Reconcile).
 		Owns[appsv1.StatefulSet]().
 		Owns[corev1.Service]().

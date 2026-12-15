@@ -12,7 +12,7 @@ import (
 )
 
 // Controllers lists the controllers.
-func Controllers(c *operator.Router, cfg *operator.Config) {
+func Controllers(c *operator.Router, _ *operator.Config) {
 	c.Reconcile(team.Reconcile).
 		Owns[corev1.Namespace]().
 		Owns[rbacv1.RoleBinding]().

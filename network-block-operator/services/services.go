@@ -15,7 +15,7 @@ type Services struct {
 }
 
 // New builds Services with a catalog that fetches from the providers.
-func New(env *operator.Env, app *operator.App) Services {
+func New(_ *operator.Env, _ *operator.App) Services {
 	return Services{Catalog: catalog.NewProviders(nil)}
 }
 
