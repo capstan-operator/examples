@@ -71,6 +71,12 @@ jobs:
           go-version-file: ${{ matrix.module }}/go.mod
           cache-dependency-path: ${{ matrix.module }}/go.sum
 
+      - name: Fix
+        working-directory: ${{ matrix.module }}
+        run: |
+          diff=$(go fix -diff ./... 2>/dev/null) || true
+          test -z "$diff" || { echo "$diff"; echo "go fix would change the code: run go fix ./... and commit"; exit 1; }
+
       - uses: golangci/golangci-lint-action@v9
         with:
           version: v2.16.0
