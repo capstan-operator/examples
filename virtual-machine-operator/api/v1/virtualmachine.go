@@ -49,5 +49,9 @@ func (s *VirtualMachineSpec) Rules() schema.Rules {
 func (*VirtualMachine) ShortNames() []string { return []string{"vm"} }
 
 func (*VirtualMachine) Columns() []operator.Column {
-	return []operator.Column{{Name: "Phase", JSONPath: ".status.phase"}}
+	return []operator.Column{
+		operator.ReadyColumn(),
+		{Name: "Phase", JSONPath: ".status.phase"},
+		operator.AgeColumn(),
+	}
 }

@@ -56,5 +56,9 @@ func (s *PostgresSpec) Rules() schema.Rules {
 func (*Postgres) ShortNames() []string { return []string{"pg"} }
 
 func (*Postgres) Columns() []operator.Column {
-	return []operator.Column{{Name: "Endpoint", JSONPath: ".status.endpoint"}}
+	return []operator.Column{
+		operator.ReadyColumn(),
+		{Name: "Endpoint", JSONPath: ".status.endpoint"},
+		operator.AgeColumn(),
+	}
 }

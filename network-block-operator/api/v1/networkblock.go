@@ -88,8 +88,10 @@ func (*NetworkBlock) Scope() operator.Scope { return operator.ClusterScoped }
 
 func (*NetworkBlock) Columns() []operator.Column {
 	return []operator.Column{
+		operator.ReadyColumn(),
 		{Name: "Direction", JSONPath: ".spec.direction"},
 		{Name: "Ranges", Type: "integer", JSONPath: ".status.ranges"},
 		{Name: "Policies", Type: "integer", JSONPath: ".status.policies"},
+		operator.AgeColumn(),
 	}
 }
