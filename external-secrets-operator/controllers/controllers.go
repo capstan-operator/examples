@@ -10,8 +10,8 @@ import (
 	"external-secrets-operator/controllers/externalsecret"
 )
 
-// Controllers lists the controllers.
-func Controllers(c *operator.Router, _ *operator.Config) {
+// All lists the controllers.
+func All(c *operator.Router, _ *operator.Config) {
 	c.Reconcile(externalsecret.Reconcile).
 		Owns[corev1.Secret]().
 		Patches[corev1.Secret]().

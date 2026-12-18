@@ -10,8 +10,8 @@ import (
 	"network-block-operator/controllers/networkblock"
 )
 
-// Controllers lists the controllers.
-func Controllers(c *operator.Router, _ *operator.Config) {
+// All lists the controllers.
+func All(c *operator.Router, _ *operator.Config) {
 	c.Reconcile(networkblock.Reconcile).
 		Owns[networkingv1.NetworkPolicy]().
 		Watches[corev1.Namespace]()

@@ -39,7 +39,7 @@ func Reconcile(r *operator.Request, vm *v1.VirtualMachine) *operator.Result {
 
 	result := operator.Apply(connectionSecret(vm))
 	if !machine.IsRunning() {
-		return result.NotReady(ReasonMachineStarting, "the machine is %s", machine.Phase).RequeueAfter(poll)
+		return result.NotReadyf(ReasonMachineStarting, "the machine is %s", machine.Phase).RequeueAfter(poll)
 	}
 
 	return result.Ready(ReasonRunning, "the machine is running")
