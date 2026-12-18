@@ -78,5 +78,9 @@ func (q *Quota) Rules() schema.Rules {
 func (*Team) Scope() operator.Scope { return operator.ClusterScoped }
 
 func (*Team) Columns() []operator.Column {
-	return []operator.Column{{Name: "Namespace", JSONPath: ".status.namespace"}}
+	return []operator.Column{
+		operator.ReadyColumn(),
+		{Name: "Namespace", JSONPath: ".status.namespace"},
+		operator.AgeColumn(),
+	}
 }
