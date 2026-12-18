@@ -29,7 +29,3 @@ func (s *ProviderConfigSpec) Rules() schema.Rules {
 		schema.Field(&s.SecretRef, schema.Required()),
 	)
 }
-
-func init() {
-	operator.Register(GroupVersion, &ProviderConfig{})
-}

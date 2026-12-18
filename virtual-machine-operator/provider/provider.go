@@ -30,13 +30,9 @@ func New(client *httpclient.Client, endpoint, token string) *Client {
 	return &Client{http: client.BaseURL(endpoint).Token(token).AcceptJSON().EnsureSuccessful()}
 }
 
-func observe(operation string, started time.Time) {
-	calls.With(operation).Observe(time.Since(started).Seconds())
-}
-
 // FindOrCreate creates the machine, or returns the one that key already created.
 func (c *Client) FindOrCreate(ctx context.Context, key string, m Machine) (Machine, error) {
-	defer observe("create", time.Now())
+	defer calls.Since(ctx, time.Now(), "create")
 
 	res, err := c.http.Header("Idempotency-Key", key).JSON(m).Post(ctx, "/vms")
 	if err != nil {
@@ -48,7 +44,7 @@ func (c *Client) FindOrCreate(ctx context.Context, key string, m Machine) (Machi
 
 // Delete deletes the machine with the given id.
 func (c *Client) Delete(ctx context.Context, id string) error {
-	defer observe("delete", time.Now())
+	defer calls.Since(ctx, time.Now(), "delete")
 
 	_, err := c.http.Delete(ctx, "/vms/"+id)
 

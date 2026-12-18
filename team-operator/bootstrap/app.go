@@ -5,6 +5,7 @@ import (
 	"github.com/capstan-operator/capstan"
 	rbacv1 "k8s.io/api/rbac/v1"
 
+	"team-operator/api/v1alpha1"
 	"team-operator/commands"
 	"team-operator/controllers"
 	"team-operator/services"
@@ -22,6 +23,10 @@ func Options() operator.Options {
 			ResourceNames: []string{"edit"},
 			Verbs:         []string{"bind"},
 		}},
+
+		Resources: []operator.Kind{
+			operator.KindOf(v1alpha1.GroupVersion, &v1alpha1.Team{}),
+		},
 
 		Services: operator.BuildServices(services.New),
 

@@ -92,7 +92,3 @@ func (e *ExternalSecret) TargetName() string {
 }
 
 func (*ExternalSecret) ShortNames() []string { return []string{"es"} }
-
-func init() {
-	operator.Register(GroupVersion, &ExternalSecret{})
-}

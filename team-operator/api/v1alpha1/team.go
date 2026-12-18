@@ -80,7 +80,3 @@ func (*Team) Scope() operator.Scope { return operator.ClusterScoped }
 func (*Team) Columns() []operator.Column {
 	return []operator.Column{{Name: "Namespace", JSONPath: ".status.namespace"}}
 }
-
-func init() {
-	operator.Register(GroupVersion, &Team{})
-}
