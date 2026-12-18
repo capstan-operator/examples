@@ -10,8 +10,8 @@ import (
 	"virtual-machine-operator/controllers/virtualmachine"
 )
 
-// Controllers lists the controllers.
-func Controllers(c *operator.Router, _ *operator.Config) {
+// All lists the controllers.
+func All(c *operator.Router, _ *operator.Config) {
 	c.Reconcile(virtualmachine.Reconcile).
 		Owns[corev1.Secret]().
 		Watches[v1.ProviderConfig]().

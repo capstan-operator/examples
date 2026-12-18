@@ -30,7 +30,7 @@ func Options() operator.Options {
 
 		Services: operator.BuildServices(services.New),
 
-		Controllers: controllers.Controllers,
+		Controllers: controllers.All,
 		Commands:    commands.All,
 	}
 }

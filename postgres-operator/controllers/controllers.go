@@ -9,8 +9,8 @@ import (
 	"postgres-operator/controllers/postgres"
 )
 
-// Controllers lists the controllers.
-func Controllers(c *operator.Router, _ *operator.Config) {
+// All lists the controllers.
+func All(c *operator.Router, _ *operator.Config) {
 	c.Reconcile(postgres.Reconcile).
 		Owns[appsv1.StatefulSet]().
 		Owns[corev1.Service]().
