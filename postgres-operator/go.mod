@@ -3,7 +3,7 @@ module postgres-operator
 go 1.27
 
 require (
-	github.com/capstan-operator/capstan v0.1.17
+	github.com/capstan-operator/capstan v0.1.18
 	k8s.io/api v0.37.3
 	k8s.io/apimachinery v0.37.3
 	sigs.k8s.io/controller-runtime v0.25.3
