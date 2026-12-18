@@ -1,12 +1,12 @@
 package team_test
 
 import (
+	"slices"
 	"testing"
 
 	corev1 "k8s.io/api/core/v1"
 	networkingv1 "k8s.io/api/networking/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
-	"k8s.io/apimachinery/pkg/api/resource"
 
 	"github.com/capstan-operator/capstan/operatortest"
 
@@ -32,7 +32,7 @@ func TestATeamGetsANamespaceNamedAfterItAndSaysSoInItsStatus(t *testing.T) {
 }
 
 func TestEveryMemberGetsTheEditClusterRoleInTheTeamNamespace(t *testing.T) {
-	_, outcome := reconcile(t, func(team *v1alpha1.Team) { team.Spec.Members = []string{"ada@acme.io", "grace@acme.io"} })
+	_, outcome := reconcile(t, factory.WithMembers("ada@acme.io", "grace@acme.io"))
 
 	binding := outcome.Applied[rbacv1.RoleBinding]("members")
 	var users []string
@@ -42,15 +42,13 @@ func TestEveryMemberGetsTheEditClusterRoleInTheTeamNamespace(t *testing.T) {
 	if binding.Namespace != "team-alpha" || binding.RoleRef.Kind != "ClusterRole" || binding.RoleRef.Name != "edit" {
 		t.Errorf("binding = %s/%+v, want ClusterRole edit in team-alpha", binding.Namespace, binding.RoleRef)
 	}
-	if want := []string{"User:ada@acme.io", "User:grace@acme.io"}; len(users) != 2 || users[0] != want[0] || users[1] != want[1] {
+	if want := []string{"User:ada@acme.io", "User:grace@acme.io"}; !slices.Equal(users, want) {
 		t.Errorf("subjects = %v, want %v", users, want)
 	}
 }
 
 func TestTheQuotaLimitsCPUAndMemoryInTheTeamNamespace(t *testing.T) {
-	_, outcome := reconcile(t, func(team *v1alpha1.Team) {
-		team.Spec.Quota = v1alpha1.Quota{CPU: resource.MustParse("2"), Memory: resource.MustParse("512Mi")}
-	})
+	_, outcome := reconcile(t, factory.WithQuota("2", "512Mi"))
 
 	quota := outcome.Applied[corev1.ResourceQuota]("limits")
 	cpu, memory := quota.Spec.Hard[corev1.ResourceLimitsCPU], quota.Spec.Hard[corev1.ResourceLimitsMemory]
@@ -73,14 +71,14 @@ func TestWithoutAllowFromTheNetworkPolicyOnlyLetsTheOwnNamespaceIn(t *testing.T)
 }
 
 func TestEachTeamInAllowFromGetsTheNamespaceOfThatTeamInTheNetworkPolicy(t *testing.T) {
-	_, outcome := reconcile(t, func(team *v1alpha1.Team) { team.Spec.AllowFrom = []string{"beta", "gamma"} })
+	_, outcome := reconcile(t, factory.WithAllowFrom("beta", "gamma"))
 
 	peers := outcome.Applied[networkingv1.NetworkPolicy]("ingress").Spec.Ingress[0].From
 	var allowed []string
 	for _, p := range peers[1:] {
 		allowed = append(allowed, p.NamespaceSelector.MatchLabels[corev1.LabelMetadataName])
 	}
-	if len(allowed) != 2 || allowed[0] != "team-beta" || allowed[1] != "team-gamma" {
-		t.Errorf("allowed namespaces = %v, want [team-beta team-gamma]", allowed)
+	if want := []string{"team-beta", "team-gamma"}; !slices.Equal(allowed, want) {
+		t.Errorf("allowed namespaces = %v, want %v", allowed, want)
 	}
 }

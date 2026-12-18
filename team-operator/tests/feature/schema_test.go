@@ -9,10 +9,6 @@ import (
 	"team-operator/tests/factory"
 )
 
-func withAllowFrom(names ...string) func(*v1alpha1.Team) {
-	return func(team *v1alpha1.Team) { team.Spec.AllowFrom = names }
-}
-
 func TestAQuotaLeftOutDefaultsToFourCPUsAndEightGiOfMemory(t *testing.T) {
 	cluster := tests.New(t)
 
@@ -27,26 +23,26 @@ func TestAQuotaLeftOutDefaultsToFourCPUsAndEightGiOfMemory(t *testing.T) {
 func TestATeamWithoutMembersIsRejected(t *testing.T) {
 	cluster := tests.New(t)
 
-	cluster.AssertCreateRejected(factory.Team(func(team *v1alpha1.Team) { team.Spec.Members = nil }), "members")
-	cluster.AssertCreateRejected(factory.Team(func(team *v1alpha1.Team) { team.Spec.Members = []string{} }), "members")
+	cluster.AssertCreateRejected(factory.Team(factory.WithMembers()), "members")
+	cluster.AssertCreateRejected(factory.Team(factory.WithMembers([]string{}...)), "members")
 }
 
 func TestAnEmptyMemberNameIsRejected(t *testing.T) {
 	cluster := tests.New(t)
 
-	cluster.AssertCreateRejected(factory.Team(func(team *v1alpha1.Team) { team.Spec.Members = []string{""} }), "members[0]")
+	cluster.AssertCreateRejected(factory.Team(factory.WithMembers("")), "members[0]")
 }
 
 func TestANameThatCannotBeANamespaceLabelIsRejected(t *testing.T) {
 	cluster := tests.New(t)
 
 	for _, name := range []string{"has.dot", strings.Repeat("a", 58)} {
-		cluster.AssertCreateRejected(factory.Team(func(team *v1alpha1.Team) { team.Name = name }), "The name must be a DNS label")
+		cluster.AssertCreateRejected(factory.Team(factory.Named(name)), "The name must be a DNS label")
 	}
 }
 
 func TestAnAllowFromEntryThatIsNotATeamNameIsRejected(t *testing.T) {
 	cluster := tests.New(t)
 
-	cluster.AssertCreateRejected(factory.Team(withAllowFrom("Beta Team")), "allowFrom[0]")
+	cluster.AssertCreateRejected(factory.Team(factory.WithAllowFrom("Beta Team")), "allowFrom[0]")
 }

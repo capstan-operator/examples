@@ -15,8 +15,8 @@ type Services struct {
 }
 
 // New builds Services with a catalog that fetches from the providers.
-func New(_ *operator.Env, _ *operator.App) Services {
-	return Services{Catalog: catalog.NewProviders(nil)}
+func New(_ *operator.Env, app *operator.App) Services {
+	return Services{Catalog: catalog.NewProviders(app.HTTP().UserAgent("network-block-operator"))}
 }
 
 // From returns the Services of the operator that handles ctx.

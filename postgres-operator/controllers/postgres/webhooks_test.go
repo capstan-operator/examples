@@ -15,7 +15,7 @@ import (
 )
 
 func TestAPostgresThatNamesAMissingPasswordSecretIsRefusedOnThatField(t *testing.T) {
-	pg := factory.Postgres(func(p *v1.Postgres) { p.Spec.PasswordSecret = "orders-password" })
+	pg := factory.Postgres(factory.WithPasswordSecret("orders-password"))
 	request := operator.NewRequest(pg).Reading()
 
 	err := postgres.RequirePasswordSecret(request, pg, nil)
@@ -33,7 +33,7 @@ func TestAPostgresThatNamesAMissingPasswordSecretIsRefusedOnThatField(t *testing
 }
 
 func TestAPostgresThatNamesAnExistingPasswordSecretIsAccepted(t *testing.T) {
-	pg := factory.Postgres(func(p *v1.Postgres) { p.Spec.PasswordSecret = "orders-password" })
+	pg := factory.Postgres(factory.WithPasswordSecret("orders-password"))
 	request := operator.NewRequest(pg).Reading(&corev1.Secret{Name: "orders-password", Namespace: pg.Namespace})
 
 	if err := postgres.RequirePasswordSecret(request, pg, nil); err != nil {
@@ -64,7 +64,7 @@ func TestPinImageWritesTheImageOfTheRegistryAndTheVersion(t *testing.T) {
 }
 
 func TestPinImageLeavesAnImageTheUserChoseAlone(t *testing.T) {
-	pg := factory.Postgres(func(p *v1.Postgres) { p.Spec.Image = "mirror.local/pg:17.2" })
+	pg := factory.Postgres(factory.WithImage("mirror.local/pg:17.2"))
 
 	if got, want := pinned(t, "registry.acme.io", pg), "mirror.local/pg:17.2"; got != want {
 		t.Errorf("PinImage image = %q, want %q", got, want)

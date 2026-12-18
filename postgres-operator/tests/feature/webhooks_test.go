@@ -16,14 +16,14 @@ import (
 func TestAPostgresThatNamesAMissingPasswordSecretIsRefusedByTheAPIServer(t *testing.T) {
 	cluster := tests.New(t)
 
-	cluster.AssertCreateRejected(factory.Postgres(func(pg *v1.Postgres) { pg.Spec.PasswordSecret = "orders-password" }), "spec.passwordSecret: Secret \"orders-password\" does not exist")
+	cluster.AssertCreateRejected(factory.Postgres(factory.WithPasswordSecret("orders-password")), "spec.passwordSecret: Secret \"orders-password\" does not exist")
 }
 
 func TestAPostgresIsAcceptedOnceItsPasswordSecretExistsAndTheOperatorMakesNoSecretOfItsOwn(t *testing.T) {
 	cluster := tests.New(t)
 	cluster.Create(&corev1.Secret{Name: "orders-password", Data: map[string][]byte{"password": []byte("from-the-user")}})
 
-	cluster.Create(factory.Postgres(func(pg *v1.Postgres) { pg.Spec.PasswordSecret = "orders-password" }))
+	cluster.Create(factory.Postgres(factory.WithPasswordSecret("orders-password")))
 
 	cluster.AssertThat[appsv1.StatefulSet]("orders", "the password from the named Secret", func(s *appsv1.StatefulSet) bool {
 		for _, e := range s.Spec.Template.Spec.Containers[0].Env {

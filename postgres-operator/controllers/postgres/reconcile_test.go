@@ -52,11 +52,7 @@ func TestTheServiceIsHeadlessOnPort5432(t *testing.T) {
 }
 
 func TestTheStatefulSetRunsTheRequestedImageReplicasAndDatabase(t *testing.T) {
-	pg := factory.Postgres(func(p *v1.Postgres) {
-		p.Spec.Version = "16"
-		p.Spec.Replicas = 3
-		p.Spec.Database = "shop"
-	})
+	pg := factory.Postgres(factory.WithVersion("16"), factory.WithReplicas(3), factory.WithDatabase("shop"))
 
 	sts := reconcile(t, pg).Applied[appsv1.StatefulSet]("orders")
 
@@ -106,7 +102,7 @@ func TestThePasswordComesFromTheSecretOfTheSamePostgres(t *testing.T) {
 }
 
 func TestTheDataVolumeClaimHasTheRequestedStorage(t *testing.T) {
-	pg := factory.Postgres(func(p *v1.Postgres) { p.Spec.Storage = resource.MustParse("25Gi") })
+	pg := factory.Postgres(factory.WithStorage("25Gi"))
 
 	sts := reconcile(t, pg).Applied[appsv1.StatefulSet]("orders")
 
@@ -209,30 +205,21 @@ func TestARegistryPrefixesTheImageWithoutADoubleSlash(t *testing.T) {
 }
 
 func TestAPausedPostgresAppliesNothingAndIsNotReadyPaused(t *testing.T) {
-	pg := factory.Postgres(func(p *v1.Postgres) { p.Spec.Paused = true })
+	pg := factory.Postgres(factory.Paused())
 
 	outcome := reconcile(t, pg)
 
-	ready := outcome.Result.Readiness()
 	if got := len(outcome.Result.Applied()); got != 0 {
 		t.Errorf("len(Applied()) = %d, want 0", got)
 	}
-	if ready == nil {
-		t.Fatal("Readiness() = nil, want a readiness")
-	}
-	if ready.Ready {
-		t.Error("Readiness().Ready = true, want false")
-	}
-	if got, want := ready.Reason, "Paused"; got != want {
-		t.Errorf("Readiness().Reason = %q, want %q", got, want)
-	}
-	if got, want := ready.Message, "changes are frozen"; got != want {
+	outcome.AssertNotReady(postgres.ReasonPaused)
+	if got, want := outcome.Result.Readiness().Message, "changes are frozen"; got != want {
 		t.Errorf("Readiness().Message = %q, want %q", got, want)
 	}
 }
 
 func TestTheEndpointIsTheAddressOfTheHeadlessService(t *testing.T) {
-	pg := factory.Postgres(func(p *v1.Postgres) { p.Namespace = "db" })
+	pg := factory.Postgres(factory.InNamespace("db"))
 
 	reconcile(t, pg)
 
@@ -243,7 +230,7 @@ func TestTheEndpointIsTheAddressOfTheHeadlessService(t *testing.T) {
 
 func claim(name, app, size string) *corev1.PersistentVolumeClaim {
 	return &corev1.PersistentVolumeClaim{
-		Name: name, Labels: operator.Labels(factory.Postgres(func(p *v1.Postgres) { p.Name = app })),
+		Name: name, Labels: operator.Labels(factory.Postgres(factory.Named(app))),
 		Spec: corev1.PersistentVolumeClaimSpec{
 			Resources: corev1.VolumeResourceRequirements{Requests: corev1.ResourceList{corev1.ResourceStorage: resource.MustParse(size)}},
 		},
@@ -253,7 +240,7 @@ func claim(name, app, size string) *corev1.PersistentVolumeClaim {
 
 func TestAnExistingStatefulSetKeepsItsClaimTemplatesWhenTheStorageGrows(t *testing.T) {
 	existing := reconcile(t, factory.Postgres()).Applied[appsv1.StatefulSet]("orders")
-	pg := factory.Postgres(func(p *v1.Postgres) { p.Spec.Storage = resource.MustParse("20Gi") })
+	pg := factory.Postgres(factory.WithStorage("20Gi"))
 
 	sts := reconcile(t, pg, operatortest.WithOwned(existing)).Applied[appsv1.StatefulSet]("orders")
 
@@ -267,7 +254,7 @@ func TestAnExistingStatefulSetKeepsItsClaimTemplatesWhenTheStorageGrows(t *testi
 }
 
 func TestTheClaimsOfThePodsArePatchedWithOnlyTheNewSize(t *testing.T) {
-	pg := factory.Postgres(func(p *v1.Postgres) { p.Spec.Storage = resource.MustParse("20Gi") })
+	pg := factory.Postgres(factory.WithStorage("20Gi"))
 	claims := operatortest.WithObjects(
 		claim("data-orders-0", "orders", "10Gi"),
 		claim("data-orders-1", "orders", "10Gi"),
@@ -319,7 +306,7 @@ func TestAClaimBiggerThanTheRequestedSizeIsNotPatched(t *testing.T) {
 func TestAClaimThatIsNotBoundYetIsNotPatched(t *testing.T) {
 	pending := claim("data-orders-0", "orders", "10Gi")
 	pending.Status.Phase = corev1.ClaimPending
-	pg := factory.Postgres(func(p *v1.Postgres) { p.Spec.Storage = resource.MustParse("20Gi") })
+	pg := factory.Postgres(factory.WithStorage("20Gi"))
 
 	outcome := reconcile(t, pg, operatortest.WithObjects(pending))
 

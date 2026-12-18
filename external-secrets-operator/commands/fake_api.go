@@ -1,7 +1,6 @@
 package commands
 
 import (
-	"cmp"
 	"context"
 	"crypto/subtle"
 	"encoding/json"
@@ -10,12 +9,12 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
-	"os"
-	"strings"
 	"sync"
 	"time"
 
 	"github.com/capstan-operator/capstan/console"
+
+	"external-secrets-operator/services"
 )
 
 type fakeAPI struct{}
@@ -27,7 +26,8 @@ func (fakeAPI) Description() string {
 }
 
 func (fakeAPI) Run(ctx context.Context, c *console.Console) error {
-	addr := cmp.Or(strings.TrimSpace(os.Getenv("FAKE_API_ADDR")), ":8090")
+	svc := services.From(ctx)
+	addr := svc.FakeAPIAddr
 
 	listener, err := (&net.ListenConfig{}).Listen(ctx, "tcp", addr)
 	if err != nil {
@@ -35,7 +35,7 @@ func (fakeAPI) Run(ctx context.Context, c *console.Console) error {
 	}
 
 	srv := &http.Server{
-		Handler:           newFakeHandler(strings.TrimSpace(os.Getenv("FAKE_API_TOKEN"))),
+		Handler:           newFakeHandler(svc.FakeAPIToken),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 

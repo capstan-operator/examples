@@ -7,6 +7,9 @@ import (
 	"github.com/capstan-operator/capstan/schema"
 )
 
+// TokenKey is the key of the token Secret that holds the token.
+const TokenKey = "token"
+
 // ProviderConfig says where the provider is and which Secret holds its token.
 type ProviderConfig struct {
 	operator.Resource

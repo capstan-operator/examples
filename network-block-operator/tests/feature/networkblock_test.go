@@ -11,6 +11,7 @@ import (
 	"github.com/capstan-operator/capstan/operatortest"
 
 	v1 "network-block-operator/api/v1"
+	"network-block-operator/controllers/networkblock"
 	"network-block-operator/tests"
 	"network-block-operator/tests/factory"
 )
@@ -19,12 +20,8 @@ func labelled(name, group string) *corev1.Namespace {
 	return &corev1.Namespace{Name: name, Labels: map[string]string{"group": group}}
 }
 
-func inGroup(group string) func(*v1.NetworkBlock) {
-	return func(b *v1.NetworkBlock) { b.Spec.Namespaces = map[string]string{"group": group} }
-}
-
 func block(cluster *operatortest.Cluster, group string) {
-	cluster.Create(factory.NetworkBlock(inGroup(group)))
+	cluster.Create(factory.NetworkBlock(factory.InGroup(group)))
 }
 
 func TestABlockCreatesAPolicyInEverySelectedNamespaceOwnedByIt(t *testing.T) {
@@ -49,14 +46,12 @@ func TestTheStatusCountsTheRangesAndThePoliciesAndTheBlockIsReady(t *testing.T) 
 	cluster.Create(labelled("counts-a", "counts"))
 	cluster.Create(labelled("counts-b", "counts"))
 
-	cluster.Create(factory.NetworkBlock(inGroup("counts"), func(b *v1.NetworkBlock) {
-		b.Spec.Block = []v1.Entry{{CIDR: "10.0.0.0/25"}, {CIDR: "10.0.0.128/25"}, {CIDR: "1.1.1.1/32"}}
-	}))
+	cluster.Create(factory.NetworkBlock(factory.InGroup("counts"), factory.WithCIDRs("10.0.0.0/25", "10.0.0.128/25", "1.1.1.1/32")))
 
 	cluster.AssertThat[v1.NetworkBlock]("no-cloudflare", "two ranges and two policies", func(b *v1.NetworkBlock) bool {
 		return b.Status.Ranges == 2 && b.Status.Policies == 2
 	})
-	cluster.AssertCondition[v1.NetworkBlock]("no-cloudflare", "Ready", metav1.ConditionTrue)
+	cluster.AssertReady[v1.NetworkBlock]("no-cloudflare", "Ready")
 }
 
 func TestTheEgressPolicyExceptsTheBlockedRange(t *testing.T) {
@@ -93,7 +88,7 @@ func TestAPolicyIsDeletedWhenItsNamespaceLosesTheLabel(t *testing.T) {
 func TestANewLabelledNamespaceGetsItsPolicyAtOnce(t *testing.T) {
 	cluster := tests.New(t)
 	block(cluster, "late")
-	cluster.AssertCondition[v1.NetworkBlock]("no-cloudflare", "Ready", metav1.ConditionTrue)
+	cluster.AssertReady[v1.NetworkBlock]("no-cloudflare", "Ready")
 
 	cluster.Create(labelled("late-a", "late"))
 
@@ -106,8 +101,8 @@ func TestAProviderTheCatalogCannotReachMakesTheBlockNotReadyAndKeepsTheExistingP
 	block(cluster, "down")
 	cluster.GetIn[networkingv1.NetworkPolicy]("down-a", "no-cloudflare")
 
-	cluster.Update[v1.NetworkBlock]("no-cloudflare", func(b *v1.NetworkBlock) { b.Spec.Block = []v1.Entry{{Provider: "aws"}} })
+	cluster.Update[v1.NetworkBlock]("no-cloudflare", factory.WithProvider("aws"))
 
-	cluster.AssertCondition[v1.NetworkBlock]("no-cloudflare", "Ready", metav1.ConditionFalse, "ProviderUnavailable")
+	cluster.AssertNotReady[v1.NetworkBlock]("no-cloudflare", networkblock.ReasonProviderUnavailable)
 	cluster.GetIn[networkingv1.NetworkPolicy]("down-a", "no-cloudflare")
 }

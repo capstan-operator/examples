@@ -24,7 +24,7 @@ func ProviderConfig(modify ...func(*v1.ProviderConfig)) *v1.ProviderConfig {
 func TokenSecret() *corev1.Secret {
 	return &corev1.Secret{
 		Name:       "cloud-token",
-		StringData: map[string]string{"token": "root"},
+		StringData: map[string]string{v1.TokenKey: "root"},
 	}
 }
 

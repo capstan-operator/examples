@@ -14,6 +14,15 @@ import (
 	"external-secrets-operator/services"
 )
 
+const (
+	ReasonStoreMissing      = "StoreMissing"
+	ReasonSecretSynced      = "SecretSynced"
+	ReasonSecretSyncedError = "SecretSyncedError"
+	ReasonTemplateFailed    = "TemplateFailed"
+	ReasonSecretImmutable   = "SecretImmutable"
+	ReasonTargetMissing     = "TargetMissing"
+)
+
 var syncs = operator.Counter("externalsecret_sync_calls_total", "Reads from the secret stores.", "namespace", "result")
 
 // Reconcile reads the remote values and writes them into the target Secret, once per refresh interval.
@@ -31,7 +40,7 @@ func Reconcile(r *operator.Request, es *v1.ExternalSecret) *operator.Result {
 		return operator.Fail(err)
 	}
 	if store == nil {
-		return operator.NotReady("StoreMissing", "SecretStore %s does not exist", es.Spec.SecretStoreRef)
+		return operator.NotReady(ReasonStoreMissing, "SecretStore %s does not exist", es.Spec.SecretStoreRef)
 	}
 
 	token, err := r.Require[corev1.Secret](store.Spec.TokenSecretRef)
@@ -39,39 +48,39 @@ func Reconcile(r *operator.Request, es *v1.ExternalSecret) *operator.Result {
 		return operator.Fail(err)
 	}
 
-	values, err := services.From(r).Vault(store.Spec.Server, string(token.Data["token"])).Read(r, es.Spec.Data, es.Spec.DataFrom)
+	values, err := services.From(r).VaultFor(store, token).Read(r, es.Spec.Data, es.Spec.DataFrom)
 	if err != nil {
 		syncs.With(r, es.Namespace, "error").Inc()
-		return operator.NotReady("SecretSyncedError", err)
+		return operator.NotReady(ReasonSecretSyncedError, err)
 	}
 	syncs.With(r, es.Namespace, "ok").Inc()
 
 	data, err := render(es.Spec.Target.Template, values)
 	if err != nil {
-		return operator.NotReady("TemplateFailed", err)
+		return operator.NotReady(ReasonTemplateFailed, err)
 	}
 	if existing != nil && immutable(existing) && changed(existing, data) {
-		return operator.NotReady("SecretImmutable", "the Secret is immutable and its values changed")
+		return operator.NotReady(ReasonSecretImmutable, "the Secret is immutable and its values changed")
+	}
+
+	if es.Spec.Target.CreationPolicy == v1.CreationMerge && existing == nil {
+		return operator.NotReady(ReasonTargetMissing, "Secret %s does not exist", es.TargetName())
 	}
 
 	es.Status.RefreshTime = metav1.NewTime(date.Now(r))
-	secret := targetSecret(es, data)
 
-	return write(es, existing, secret).
-		Ready("SecretSynced", "the Secret is up to date").
+	return write(es, targetSecret(es, data)).
+		Ready(ReasonSecretSynced, "the Secret is up to date").
 		RequeueAfter(es.Spec.RefreshInterval.Duration)
 }
 
-func write(es *v1.ExternalSecret, existing, secret *corev1.Secret) *operator.Result {
+func write(es *v1.ExternalSecret, secret *corev1.Secret) *operator.Result {
 	switch es.Spec.Target.CreationPolicy {
-	case "None":
+	case v1.CreationNone:
 		return operator.RequeueAfter(es.Spec.RefreshInterval.Duration)
-	case "Merge":
-		if existing == nil {
-			return operator.NotReady("SecretMissing", "Secret %s does not exist", es.TargetName())
-		}
+	case v1.CreationMerge:
 		return operator.Patch(secret)
-	case "Orphan":
+	case v1.CreationOrphan:
 		return operator.ApplyDetached(secret)
 	default:
 		return operator.Apply(secret)

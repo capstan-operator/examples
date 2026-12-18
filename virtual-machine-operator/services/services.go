@@ -3,6 +3,7 @@ package services
 
 import (
 	"context"
+	"strings"
 
 	"github.com/capstan-operator/capstan"
 	"github.com/capstan-operator/capstan/httpclient"
@@ -12,12 +13,18 @@ import (
 
 // Services is what the controllers share.
 type Services struct {
-	HTTP *httpclient.Client
+	HTTP         *httpclient.Client
+	FakeAPIAddr  string
+	FakeAPIToken string
 }
 
 // New builds Services that call out with the HTTP client of the application.
-func New(_ *operator.Env, app *operator.App) Services {
-	return Services{HTTP: app.HTTP()}
+func New(env *operator.Env, app *operator.App) Services {
+	return Services{
+		HTTP:         app.HTTP(),
+		FakeAPIAddr:  strings.TrimSpace(env.String("FAKE_API_ADDR", ":8090")),
+		FakeAPIToken: strings.TrimSpace(env.String("FAKE_API_TOKEN", "")),
+	}
 }
 
 // Provider returns a client for the provider API at endpoint, authenticated with token.

@@ -31,14 +31,33 @@ type ExternalSecretSpec struct {
 	DataFrom []RemoteRef `json:"dataFrom,omitempty"`
 }
 
+// CreationPolicy says who owns the target Secret.
+type CreationPolicy string
+
+const (
+	CreationOwner  CreationPolicy = "Owner"
+	CreationOrphan CreationPolicy = "Orphan"
+	CreationMerge  CreationPolicy = "Merge"
+	CreationNone   CreationPolicy = "None"
+)
+
+// DeletionPolicy says what happens to the target Secret when the remote value is gone.
+type DeletionPolicy string
+
+const (
+	DeletionDelete DeletionPolicy = "Delete"
+	DeletionMerge  DeletionPolicy = "Merge"
+	DeletionRetain DeletionPolicy = "Retain"
+)
+
 // Target describes the Secret that the values are written to.
 type Target struct {
 	// Name of the Secret. Defaults to the name of the ExternalSecret.
 	Name string `json:"name,omitempty"`
 	// CreationPolicy says who owns the Secret.
-	CreationPolicy string `json:"creationPolicy,omitempty"`
+	CreationPolicy CreationPolicy `json:"creationPolicy,omitempty"`
 	// DeletionPolicy says what happens to the Secret when the remote value is gone.
-	DeletionPolicy string `json:"deletionPolicy,omitempty"`
+	DeletionPolicy DeletionPolicy `json:"deletionPolicy,omitempty"`
 	// Template renders the keys of the Secret from the remote values.
 	Template map[string]string `json:"template,omitempty"`
 	// Immutable makes the Secret immutable once written.
@@ -74,13 +93,18 @@ func (s *ExternalSecretSpec) Rules() schema.Rules {
 	return schema.For(s,
 		schema.Field(&s.SecretStoreRef, schema.Required()),
 		schema.Field(&s.RefreshInterval, schema.Default("1h")),
-		schema.Field(&s.Target.CreationPolicy, schema.In("Owner", "Orphan", "Merge", "None"), schema.Default("Owner")),
-		schema.Field(&s.Target.DeletionPolicy, schema.In("Delete", "Merge", "Retain"), schema.Default("Retain")),
+		schema.Field(&s.Target.CreationPolicy, schema.In(CreationOwner, CreationOrphan, CreationMerge, CreationNone), schema.Default(CreationOwner)),
+		schema.Field(&s.Target.DeletionPolicy, schema.In(DeletionDelete, DeletionMerge, DeletionRetain), schema.Default(DeletionRetain)),
 		schema.Each(&s.Data, func(d *Data) schema.Rules {
 			return schema.For(d, schema.Field(&d.RemoteRef.Property, schema.Required()))
 		}),
 		schema.CEL("(has(self.data) ? size(self.data) : 0) + (has(self.dataFrom) ? size(self.dataFrom) : 0) > 0", "data or dataFrom is required"),
 	)
+}
+
+// DeletesOrphan is true when the Secret outlives the ExternalSecret and the policy asks to delete it.
+func (t Target) DeletesOrphan() bool {
+	return t.CreationPolicy == CreationOrphan && t.DeletionPolicy == DeletionDelete
 }
 
 // TargetName returns the name of the Secret to write.

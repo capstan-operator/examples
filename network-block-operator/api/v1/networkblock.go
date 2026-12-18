@@ -9,6 +9,21 @@ import (
 
 const ipv4CIDR = `^((25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\.){3}(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])/(3[0-2]|[12]?[0-9])$`
 
+// Direction is the traffic that a NetworkBlock blocks.
+type Direction string
+
+const (
+	Ingress Direction = "ingress"
+	Egress  Direction = "egress"
+	Both    Direction = "both"
+)
+
+// BlocksIngress is true unless the block covers egress only.
+func (d Direction) BlocksIngress() bool { return d != Egress }
+
+// BlocksEgress is true for egress and both.
+func (d Direction) BlocksEgress() bool { return d == Egress || d == Both }
+
 // NetworkBlock blocks traffic from or to IP ranges in the selected namespaces.
 type NetworkBlock struct {
 	operator.Resource
@@ -22,7 +37,7 @@ func (b *NetworkBlock) DeepCopyObject() runtime.Object { return operator.Copy(b)
 // NetworkBlockSpec is the desired state of a NetworkBlock.
 type NetworkBlockSpec struct {
 	// Direction is the traffic that is blocked: ingress, egress or both.
-	Direction string `json:"direction,omitempty"`
+	Direction Direction `json:"direction,omitempty"`
 	// Namespaces are the labels of the namespaces that get the block. Empty selects every namespace.
 	Namespaces map[string]string `json:"namespaces,omitempty"`
 	// Pods are the labels of the pods that the block covers. Empty selects every pod.
@@ -54,7 +69,7 @@ type NetworkBlockStatus struct {
 
 func (s *NetworkBlockSpec) Rules() schema.Rules {
 	return schema.For(s,
-		schema.Field(&s.Direction, schema.In("ingress", "egress", "both"), schema.Default("ingress")),
+		schema.Field(&s.Direction, schema.In(Ingress, Egress, Both), schema.Default(Ingress)),
 		schema.Field(&s.Block, schema.Required(), schema.Min(1), schema.Max(50)),
 		schema.Each(&s.Block, func(e *Entry) schema.Rules {
 			return schema.For(e,
