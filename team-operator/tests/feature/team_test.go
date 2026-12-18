@@ -14,14 +14,10 @@ import (
 	"team-operator/tests/factory"
 )
 
-func named(name string) func(*v1alpha1.Team) {
-	return func(team *v1alpha1.Team) { team.Name = name }
-}
-
 func TestATeamCreatesItsFourObjectsOwnedByIt(t *testing.T) {
 	cluster := tests.New(t)
 
-	cluster.Create(factory.Team(named("owner")))
+	cluster.Create(factory.Team(factory.Named("owner")))
 
 	team := cluster.Get[v1alpha1.Team]("owner")
 	owned := map[string]metav1.Object{
@@ -40,9 +36,9 @@ func TestATeamCreatesItsFourObjectsOwnedByIt(t *testing.T) {
 func TestTheTeamIsReadyAndNamesItsNamespace(t *testing.T) {
 	cluster := tests.New(t)
 
-	cluster.Create(factory.Team(named("ready")))
+	cluster.Create(factory.Team(factory.Named("ready")))
 
-	cluster.AssertCondition[v1alpha1.Team]("ready", "Ready", metav1.ConditionTrue)
+	cluster.AssertReady[v1alpha1.Team]("ready", "Ready")
 	cluster.AssertThat[v1alpha1.Team]("ready", "status.namespace team-ready", func(team *v1alpha1.Team) bool {
 		return team.Status.Namespace == "team-ready"
 	})
@@ -50,17 +46,15 @@ func TestTheTeamIsReadyAndNamesItsNamespace(t *testing.T) {
 
 func TestChangingTheMembersAndTheQuotaUpdatesTheObjects(t *testing.T) {
 	cluster := tests.New(t)
-	cluster.Create(factory.Team(named("changing")))
-	cluster.AssertCondition[v1alpha1.Team]("changing", "Ready", metav1.ConditionTrue)
+	cluster.Create(factory.Team(factory.Named("changing")))
+	cluster.AssertReady[v1alpha1.Team]("changing", "Ready")
 
 	cluster.Update[v1alpha1.Team]("changing", func(team *v1alpha1.Team) {
 		team.Spec.Members = []string{"grace@acme.io"}
 		team.Spec.Quota.CPU = resource.MustParse("2")
 	})
 
-	cluster.AssertThat[v1alpha1.Team]("changing", "the update reconciled", func(team *v1alpha1.Team) bool {
-		return team.Status.ObservedGeneration == team.Generation && team.Generation > 1
-	})
+	cluster.AssertReconciled[v1alpha1.Team]("changing")
 	binding := cluster.GetIn[rbacv1.RoleBinding]("team-changing", "members")
 	quota := cluster.GetIn[corev1.ResourceQuota]("team-changing", "limits")
 	cpu := quota.Spec.Hard[corev1.ResourceLimitsCPU]

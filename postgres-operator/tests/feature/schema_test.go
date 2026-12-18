@@ -17,16 +17,14 @@ func TestShrinkingTheStorageIsRejectedByTheAPIServer(t *testing.T) {
 	cluster := tests.New(t)
 	cluster.Create(factory.Postgres())
 
-	cluster.AssertUpdateRejected[v1.Postgres]("orders", "storage cannot shrink", func(pg *v1.Postgres) {
-		pg.Spec.Storage = resource.MustParse("5Gi")
-	})
+	cluster.AssertUpdateRejected[v1.Postgres]("orders", "storage cannot shrink", factory.WithStorage("5Gi"))
 }
 
 func TestGrowingTheStorageIsAccepted(t *testing.T) {
 	cluster := tests.New(t)
 	cluster.Create(factory.Postgres())
 
-	cluster.Update[v1.Postgres]("orders", func(pg *v1.Postgres) { pg.Spec.Storage = resource.MustParse("20Gi") })
+	cluster.Update[v1.Postgres]("orders", factory.WithStorage("20Gi"))
 
 	cluster.AssertThat[v1.Postgres]("orders", "20Gi of storage", func(pg *v1.Postgres) bool {
 		return pg.Spec.Storage.Cmp(resource.MustParse("20Gi")) == 0
@@ -37,35 +35,33 @@ func TestStorageInAnotherUnitIsComparedByValue(t *testing.T) {
 	cluster := tests.New(t)
 	cluster.Create(factory.Postgres())
 
-	cluster.AssertUpdateRejected[v1.Postgres]("orders", "storage cannot shrink", func(pg *v1.Postgres) {
-		pg.Spec.Storage = resource.MustParse("9000Mi")
-	})
-	cluster.Update[v1.Postgres]("orders", func(pg *v1.Postgres) { pg.Spec.Storage = resource.MustParse("10240Mi") })
+	cluster.AssertUpdateRejected[v1.Postgres]("orders", "storage cannot shrink", factory.WithStorage("9000Mi"))
+	cluster.Update[v1.Postgres]("orders", factory.WithStorage("10240Mi"))
 }
 
 func TestChangingTheVersionIsRejectedByTheAPIServer(t *testing.T) {
 	cluster := tests.New(t)
 	cluster.Create(factory.Postgres())
 
-	cluster.AssertUpdateRejected[v1.Postgres]("orders", "version is immutable", func(pg *v1.Postgres) { pg.Spec.Version = "16" })
+	cluster.AssertUpdateRejected[v1.Postgres]("orders", "version is immutable", factory.WithVersion("16"))
 }
 
 func TestAVersionOutsideTheSupportedOnesIsRejected(t *testing.T) {
 	cluster := tests.New(t)
 
-	cluster.AssertCreateRejected(factory.Postgres(func(pg *v1.Postgres) { pg.Spec.Version = "15" }), "version")
+	cluster.AssertCreateRejected(factory.Postgres(factory.WithVersion("15")), "version")
 }
 
 func TestFourReplicasAreRejectedByTheAPIServer(t *testing.T) {
 	cluster := tests.New(t)
 
-	cluster.AssertCreateRejected(factory.Postgres(func(pg *v1.Postgres) { pg.Spec.Replicas = 4 }), "replicas")
+	cluster.AssertCreateRejected(factory.Postgres(factory.WithReplicas(4)), "replicas")
 }
 
 func TestADatabaseNameThatBreaksThePatternIsRejected(t *testing.T) {
 	cluster := tests.New(t)
 
-	cluster.AssertCreateRejected(factory.Postgres(func(pg *v1.Postgres) { pg.Spec.Database = "1-orders" }), "database")
+	cluster.AssertCreateRejected(factory.Postgres(factory.WithDatabase("1-orders")), "database")
 }
 
 func TestAnEmptySpecGetsTheDefaults(t *testing.T) {

@@ -13,6 +13,8 @@ import (
 
 const passwordKey = "password"
 
+func makesOwnPassword(pg *v1.Postgres) bool { return pg.Spec.PasswordSecret == "" }
+
 func secret(r *operator.Request, _ *v1.Postgres) *corev1.Secret {
 	password := []byte(newPassword())
 	if existing := r.Owned[corev1.Secret](); existing != nil && len(existing.Data[passwordKey]) > 0 {

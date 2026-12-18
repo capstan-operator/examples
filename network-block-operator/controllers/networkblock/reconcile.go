@@ -18,17 +18,21 @@ const (
 	MaxRanges    = 2000
 	refreshEvery = 6 * time.Hour
 	retryAfter   = 5 * time.Minute
+
+	ReasonProviderUnavailable  = "ProviderUnavailable"
+	ReasonTooManyRanges        = "TooManyRanges"
+	ReasonNamespacesUnreadable = "NamespacesUnreadable"
 )
 
 // Reconcile applies one NetworkPolicy to every namespace the block selects, and prunes the ones of namespaces it no longer selects.
 func Reconcile(r *operator.Request, block *v1.NetworkBlock) *operator.Result {
 	prefixes, err := ranges(r, services.From(r).Catalog, block.Spec.Block)
 	if err != nil {
-		return operator.NotReady("ProviderUnavailable", "%s", err).RequeueAfter(retryAfter)
+		return operator.NotReady(ReasonProviderUnavailable, err).RequeueAfter(retryAfter)
 	}
 	if len(prefixes) > MaxRanges {
 		return operator.NotReady(
-			"TooManyRanges",
+			ReasonTooManyRanges,
 			"%d ranges after merging, the limit is %d",
 			len(prefixes),
 			MaxRanges,
@@ -37,7 +41,7 @@ func Reconcile(r *operator.Request, block *v1.NetworkBlock) *operator.Result {
 
 	namespaces, err := r.List[corev1.Namespace](block.Spec.Namespaces)
 	if err != nil {
-		return operator.NotReady("NamespacesUnreadable", "%s", err).RequeueAfter(retryAfter)
+		return operator.NotReady(ReasonNamespacesUnreadable, err).RequeueAfter(retryAfter)
 	}
 
 	var policies []client.Object

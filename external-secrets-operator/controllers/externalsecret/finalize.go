@@ -10,7 +10,7 @@ import (
 
 // Finalize deletes the orphaned target Secret when the deletion policy is Delete, and releases the ExternalSecret.
 func Finalize(_ *operator.Request, es *v1.ExternalSecret) *operator.Result {
-	if es.Spec.Target.DeletionPolicy == "Delete" && es.Spec.Target.CreationPolicy == "Orphan" {
+	if es.Spec.Target.DeletesOrphan() {
 		return operator.Delete(&corev1.Secret{Name: es.TargetName()}).Release()
 	}
 	return operator.Release()

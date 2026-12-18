@@ -19,11 +19,11 @@ func policy(block *v1.NetworkBlock, namespace string, blocked []netip.Prefix) *n
 	}
 
 	spec := networkingv1.NetworkPolicySpec{PodSelector: metav1.LabelSelector{MatchLabels: block.Spec.Pods}}
-	if block.Spec.Direction != "egress" {
+	if block.Spec.Direction.BlocksIngress() {
 		spec.PolicyTypes = append(spec.PolicyTypes, networkingv1.PolicyTypeIngress)
 		spec.Ingress = []networkingv1.NetworkPolicyIngressRule{{From: peers}}
 	}
-	if block.Spec.Direction == "egress" || block.Spec.Direction == "both" {
+	if block.Spec.Direction.BlocksEgress() {
 		spec.PolicyTypes = append(spec.PolicyTypes, networkingv1.PolicyTypeEgress)
 		spec.Egress = []networkingv1.NetworkPolicyEgressRule{{To: peers}}
 	}

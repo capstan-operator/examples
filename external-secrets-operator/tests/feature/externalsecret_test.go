@@ -5,12 +5,12 @@ import (
 	"time"
 
 	corev1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"github.com/capstan-operator/capstan/httpclienttest"
 	"github.com/capstan-operator/capstan/operatortest"
 
 	v1 "external-secrets-operator/api/v1"
+	"external-secrets-operator/controllers/externalsecret"
 	"external-secrets-operator/tests"
 	"external-secrets-operator/tests/factory"
 )
@@ -43,7 +43,7 @@ func TestTheSecretHoldsTheRemoteValuesAndIsOwned(t *testing.T) {
 	cluster.AssertThat[corev1.Secret]("orders", "holds the password and is owned", func(s *corev1.Secret) bool {
 		return string(s.Data["password"]) == "s3cret" && len(s.OwnerReferences) == 1
 	})
-	cluster.AssertCondition[v1.ExternalSecret]("orders", "Ready", metav1.ConditionTrue, "SecretSynced")
+	cluster.AssertReady[v1.ExternalSecret]("orders", externalsecret.ReasonSecretSynced)
 	fake.AssertSent(func(req *httpclienttest.Request) bool { return req.HasHeader("Authorization", "Bearer root") })
 }
 
@@ -68,7 +68,7 @@ func TestTheValuesAreNotReadAgainBeforeTheInterval(t *testing.T) {
 	cluster.Create(factory.TokenSecret())
 	cluster.Create(factory.SecretStore())
 	cluster.Create(factory.ExternalSecret())
-	cluster.AssertCondition[v1.ExternalSecret]("orders", "Ready", metav1.ConditionTrue, "SecretSynced")
+	cluster.AssertReady[v1.ExternalSecret]("orders", externalsecret.ReasonSecretSynced)
 
 	trigger(cluster, "one")
 	cluster.AssertThat[v1.ExternalSecret]("orders", "has the marker", func(es *v1.ExternalSecret) bool {
@@ -83,7 +83,7 @@ func TestAMissingStoreIsNotReady(t *testing.T) {
 
 	cluster.Create(factory.ExternalSecret())
 
-	cluster.AssertCondition[v1.ExternalSecret]("orders", "Ready", metav1.ConditionFalse, "StoreMissing")
+	cluster.AssertNotReady[v1.ExternalSecret]("orders", externalsecret.ReasonStoreMissing)
 }
 
 func TestAMissingTokenSecretIsNotReady(t *testing.T) {
@@ -92,18 +92,18 @@ func TestAMissingTokenSecretIsNotReady(t *testing.T) {
 
 	cluster.Create(factory.ExternalSecret())
 
-	cluster.AssertCondition[v1.ExternalSecret]("orders", "Ready", metav1.ConditionFalse, "SecretMissing")
+	cluster.AssertNotReady[v1.ExternalSecret]("orders", "SecretMissing")
 }
 
 func TestAStoreCreatedLaterMakesTheSecretReady(t *testing.T) {
 	cluster, _ := booted(t, password("s3cret"))
 	cluster.Create(factory.ExternalSecret())
-	cluster.AssertCondition[v1.ExternalSecret]("orders", "Ready", metav1.ConditionFalse, "StoreMissing")
+	cluster.AssertNotReady[v1.ExternalSecret]("orders", externalsecret.ReasonStoreMissing)
 
 	cluster.Create(factory.TokenSecret())
 	cluster.Create(factory.SecretStore())
 
-	cluster.AssertCondition[v1.ExternalSecret]("orders", "Ready", metav1.ConditionTrue, "SecretSynced")
+	cluster.AssertReady[v1.ExternalSecret]("orders", externalsecret.ReasonSecretSynced)
 }
 
 func TestAnErrorFromTheStoreIsNotReady(t *testing.T) {
@@ -113,7 +113,7 @@ func TestAnErrorFromTheStoreIsNotReady(t *testing.T) {
 
 	cluster.Create(factory.ExternalSecret())
 
-	cluster.AssertCondition[v1.ExternalSecret]("orders", "Ready", metav1.ConditionFalse, "SecretSyncedError")
+	cluster.AssertNotReady[v1.ExternalSecret]("orders", externalsecret.ReasonSecretSyncedError)
 	cluster.AssertMissing[corev1.Secret]("orders")
 }
 
@@ -122,9 +122,9 @@ func TestMergeNeverCreatesTheSecret(t *testing.T) {
 	cluster.Create(factory.TokenSecret())
 	cluster.Create(factory.SecretStore())
 
-	cluster.Create(factory.ExternalSecret(func(es *v1.ExternalSecret) { es.Spec.Target.CreationPolicy = "Merge" }))
+	cluster.Create(factory.ExternalSecret(factory.WithCreationPolicy(v1.CreationMerge)))
 
-	cluster.AssertCondition[v1.ExternalSecret]("orders", "Ready", metav1.ConditionFalse, "SecretMissing")
+	cluster.AssertNotReady[v1.ExternalSecret]("orders", externalsecret.ReasonTargetMissing)
 	cluster.AssertMissing[corev1.Secret]("orders")
 }
 
@@ -134,7 +134,7 @@ func TestMergeAddsTheRemoteValuesToAnExistingSecret(t *testing.T) {
 	cluster.Create(factory.SecretStore())
 	cluster.Create(&corev1.Secret{Name: "orders", StringData: map[string]string{"user": "app"}})
 
-	cluster.Create(factory.ExternalSecret(func(es *v1.ExternalSecret) { es.Spec.Target.CreationPolicy = "Merge" }))
+	cluster.Create(factory.ExternalSecret(factory.WithCreationPolicy(v1.CreationMerge)))
 
 	cluster.AssertThat[corev1.Secret]("orders", "holds both keys", func(s *corev1.Secret) bool {
 		return string(s.Data["password"]) == "s3cret" && string(s.Data["user"]) == "app"
@@ -146,9 +146,7 @@ func TestATemplateRendersTheKeysFromTheRemoteValues(t *testing.T) {
 	cluster.Create(factory.TokenSecret())
 	cluster.Create(factory.SecretStore())
 
-	cluster.Create(factory.ExternalSecret(func(es *v1.ExternalSecret) {
-		es.Spec.Target.Template = map[string]string{"url": "postgres://app:{{ .password }}@db"}
-	}))
+	cluster.Create(factory.ExternalSecret(factory.WithTemplate(map[string]string{"url": "postgres://app:{{ .password }}@db"})))
 
 	cluster.AssertThat[corev1.Secret]("orders", "holds the rendered url only", func(s *corev1.Secret) bool {
 		return string(s.Data["url"]) == "postgres://app:s3cret@db" && len(s.Data) == 1
@@ -160,10 +158,7 @@ func TestDataFromCopiesEveryPropertyOfTheRemoteValue(t *testing.T) {
 	cluster.Create(factory.TokenSecret())
 	cluster.Create(factory.SecretStore())
 
-	cluster.Create(factory.ExternalSecret(func(es *v1.ExternalSecret) {
-		es.Spec.Data = nil
-		es.Spec.DataFrom = []v1.RemoteRef{{Key: "db"}}
-	}))
+	cluster.Create(factory.ExternalSecret(factory.WithDataFrom(v1.RemoteRef{Key: "db"})))
 
 	cluster.AssertThat[corev1.Secret]("orders", "holds every property", func(s *corev1.Secret) bool {
 		return string(s.Data["password"]) == "s3cret" && string(s.Data["user"]) == "app"
@@ -174,22 +169,19 @@ func TestAnImmutableSecretIsNotOverwrittenWithOtherValues(t *testing.T) {
 	cluster, _ := booted(t, httpclienttest.NewSequence(password("old")).WhenEmpty(password("new")))
 	cluster.Create(factory.TokenSecret())
 	cluster.Create(factory.SecretStore())
-	cluster.Create(factory.ExternalSecret(func(es *v1.ExternalSecret) { es.Spec.Target.Immutable = true }))
-	cluster.AssertCondition[v1.ExternalSecret]("orders", "Ready", metav1.ConditionTrue, "SecretSynced")
+	cluster.Create(factory.ExternalSecret(factory.WithImmutableTarget()))
+	cluster.AssertReady[v1.ExternalSecret]("orders", externalsecret.ReasonSecretSynced)
 
 	cluster.Travel(61 * time.Minute)
 
-	cluster.AssertCondition[v1.ExternalSecret]("orders", "Ready", metav1.ConditionFalse, "SecretImmutable")
+	cluster.AssertNotReady[v1.ExternalSecret]("orders", externalsecret.ReasonSecretImmutable)
 }
 
 func TestDeletingAnOrphanedSecretWithDeletionPolicyDeleteRemovesIt(t *testing.T) {
 	cluster, _ := booted(t, password("s3cret"))
 	cluster.Create(factory.TokenSecret())
 	cluster.Create(factory.SecretStore())
-	cluster.Create(factory.ExternalSecret(func(es *v1.ExternalSecret) {
-		es.Spec.Target.CreationPolicy = "Orphan"
-		es.Spec.Target.DeletionPolicy = "Delete"
-	}))
+	cluster.Create(factory.ExternalSecret(factory.WithCreationPolicy(v1.CreationOrphan), factory.WithDeletionPolicy(v1.DeletionDelete)))
 	cluster.AssertExists[corev1.Secret]("orders")
 
 	cluster.Delete[v1.ExternalSecret]("orders")
@@ -202,7 +194,7 @@ func TestDeletingAnOrphanedSecretWithDeletionPolicyRetainKeepsIt(t *testing.T) {
 	cluster, _ := booted(t, password("s3cret"))
 	cluster.Create(factory.TokenSecret())
 	cluster.Create(factory.SecretStore())
-	cluster.Create(factory.ExternalSecret(func(es *v1.ExternalSecret) { es.Spec.Target.CreationPolicy = "Orphan" }))
+	cluster.Create(factory.ExternalSecret(factory.WithCreationPolicy(v1.CreationOrphan)))
 	cluster.AssertExists[corev1.Secret]("orders")
 
 	cluster.Delete[v1.ExternalSecret]("orders")

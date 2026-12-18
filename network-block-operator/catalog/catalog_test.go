@@ -7,10 +7,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/capstan-operator/capstan"
 	"github.com/capstan-operator/capstan/httpclienttest"
 	"github.com/capstan-operator/capstan/operatortest"
 
+	v1 "network-block-operator/api/v1"
 	"network-block-operator/catalog"
+	"network-block-operator/tests/factory"
 )
 
 const awsDocument = `{"syncToken":"1","prefixes":[
@@ -22,18 +25,33 @@ const googleDocument = `{"prefixes":[
  {"ipv4Prefix":"34.80.0.0/15","service":"Google Cloud","scope":"asia-east1"},
  {"ipv6Prefix":"2600:1900::/35","service":"Google Cloud","scope":"us-central1"}]}`
 
+var noon = time.Date(2026, time.December, 18, 12, 0, 0, 0, time.UTC)
+
 func providers(t *testing.T) (*catalog.Providers, *httpclienttest.Fake) {
 	t.Helper()
 	client, fake := operatortest.HTTP(t)
 
-	return &catalog.Providers{HTTP: client, MaxAge: time.Hour}, fake
+	return catalog.NewProviders(client), fake
+}
+
+func rangesAt(t *testing.T, at time.Time, p *catalog.Providers, provider string) ([]catalog.Range, error) {
+	t.Helper()
+	var ranges []catalog.Range
+	var err error
+	operatortest.Reconcile(t, func(r *operator.Request, _ *v1.NetworkBlock) *operator.Result {
+		ranges, err = p.Ranges(r, provider)
+
+		return operator.Apply()
+	}, factory.NetworkBlock(), operatortest.WithNow(at))
+
+	return ranges, err
 }
 
 func TestAWSRangesComeWithTheirRegionAndServiceAndWithoutIPv6(t *testing.T) {
 	p, fake := providers(t)
 	fake.Respond("ip-ranges.amazonaws.com/ip-ranges.json", httpclienttest.Text(awsDocument))
 
-	got, err := p.Ranges(t.Context(), "aws")
+	got, err := rangesAt(t, noon, p, "aws")
 
 	want := []catalog.Range{
 		{Prefix: netip.MustParsePrefix("3.5.140.0/22"), Region: "ap-northeast-2", Service: "AMAZON"},
@@ -51,7 +69,7 @@ func TestGoogleRangesTakeTheScopeAsRegionAndSkipIPv6(t *testing.T) {
 	p, fake := providers(t)
 	fake.Respond("gstatic.com/ipranges/cloud.json", httpclienttest.Text(googleDocument))
 
-	got, err := p.Ranges(t.Context(), "google")
+	got, err := rangesAt(t, noon, p, "google")
 
 	want := []catalog.Range{
 		{Prefix: netip.MustParsePrefix("34.80.0.0/15"), Region: "asia-east1", Service: "Google Cloud"},
@@ -68,7 +86,7 @@ func TestCloudflareRangesAreOnePrefixPerLine(t *testing.T) {
 	p, fake := providers(t)
 	fake.Respond("cloudflare.com/ips-v4", httpclienttest.Text("173.245.48.0/20\n103.21.244.0/22\n"))
 
-	got, err := p.Ranges(t.Context(), "cloudflare")
+	got, err := rangesAt(t, noon, p, "cloudflare")
 
 	want := []catalog.Range{
 		{Prefix: netip.MustParsePrefix("173.245.48.0/20")},
@@ -87,7 +105,7 @@ func TestRangesWithinTheMaxAgeAreNotFetchedAgain(t *testing.T) {
 	fake.Respond("cloudflare.com/ips-v4", httpclienttest.Text("1.0.0.0/24"))
 
 	for range 3 {
-		if _, err := p.Ranges(t.Context(), "cloudflare"); err != nil {
+		if _, err := rangesAt(t, noon, p, "cloudflare"); err != nil {
 			t.Fatalf("Ranges(%q) error = %v", "cloudflare", err)
 		}
 	}
@@ -97,11 +115,10 @@ func TestRangesWithinTheMaxAgeAreNotFetchedAgain(t *testing.T) {
 
 func TestRangesOlderThanTheMaxAgeAreFetchedAgain(t *testing.T) {
 	p, fake := providers(t)
-	p.MaxAge = 0
 	fake.Respond("cloudflare.com/ips-v4", httpclienttest.Text("1.0.0.0/24"))
 
-	for range 2 {
-		if _, err := p.Ranges(t.Context(), "cloudflare"); err != nil {
+	for call := range 2 {
+		if _, err := rangesAt(t, noon.Add(time.Duration(call)*2*time.Hour), p, "cloudflare"); err != nil {
 			t.Fatalf("Ranges(%q) error = %v", "cloudflare", err)
 		}
 	}
@@ -111,7 +128,6 @@ func TestRangesOlderThanTheMaxAgeAreFetchedAgain(t *testing.T) {
 
 func TestAFailedFetchServesTheLastKnownRanges(t *testing.T) {
 	p, fake := providers(t)
-	p.MaxAge = 0
 	fake.Respond("cloudflare.com/ips-v4", httpclienttest.NewSequence(
 		httpclienttest.Text("1.0.0.0/24"),
 		httpclienttest.Status(503),
@@ -121,7 +137,7 @@ func TestAFailedFetchServesTheLastKnownRanges(t *testing.T) {
 	want := []catalog.Range{{Prefix: netip.MustParsePrefix("1.0.0.0/24")}}
 
 	for call := range 4 {
-		got, err := p.Ranges(t.Context(), "cloudflare")
+		got, err := rangesAt(t, noon.Add(time.Duration(call)*2*time.Hour), p, "cloudflare")
 		if err != nil {
 			t.Fatalf("Ranges(%q) call %d error = %v", "cloudflare", call, err)
 		}
@@ -135,7 +151,7 @@ func TestAProviderThatNeverAnsweredIsUnavailable(t *testing.T) {
 	p, fake := providers(t)
 	fake.Respond("cloudflare.com/ips-v4", httpclienttest.Status(500))
 
-	_, err := p.Ranges(t.Context(), "cloudflare")
+	_, err := rangesAt(t, noon, p, "cloudflare")
 
 	if !errors.Is(err, catalog.ErrUnavailable) {
 		t.Errorf("Ranges(%q) error = %v, want %v", "cloudflare", err, catalog.ErrUnavailable)
@@ -145,7 +161,7 @@ func TestAProviderThatNeverAnsweredIsUnavailable(t *testing.T) {
 func TestAnUnknownProviderIsUnavailableAndSendsNothing(t *testing.T) {
 	p, fake := providers(t)
 
-	_, err := p.Ranges(t.Context(), "hetzner")
+	_, err := rangesAt(t, noon, p, "hetzner")
 
 	if !errors.Is(err, catalog.ErrUnavailable) {
 		t.Errorf("Ranges(%q) error = %v, want %v", "hetzner", err, catalog.ErrUnavailable)

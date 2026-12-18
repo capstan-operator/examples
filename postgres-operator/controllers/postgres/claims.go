@@ -20,8 +20,7 @@ func grownClaims(r *operator.Request, pg *v1.Postgres) ([]client.Object, error) 
 
 	var grown []client.Object
 	for _, claim := range claims {
-		current := claim.Spec.Resources.Requests[corev1.ResourceStorage]
-		if !isDataClaimOf(pg, claim.Name) || claim.Status.Phase != corev1.ClaimBound || pg.Spec.Storage.Cmp(current) <= 0 {
+		if !needsToGrow(pg, claim) {
 			continue
 		}
 		grown = append(grown, &corev1.PersistentVolumeClaim{
@@ -34,6 +33,12 @@ func grownClaims(r *operator.Request, pg *v1.Postgres) ([]client.Object, error) 
 	}
 
 	return grown, nil
+}
+
+func needsToGrow(pg *v1.Postgres, claim *corev1.PersistentVolumeClaim) bool {
+	current := claim.Spec.Resources.Requests[corev1.ResourceStorage]
+
+	return isDataClaimOf(pg, claim.Name) && claim.Status.Phase == corev1.ClaimBound && pg.Spec.Storage.Cmp(current) > 0
 }
 
 func isDataClaimOf(pg *v1.Postgres, claim string) bool {

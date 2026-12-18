@@ -8,63 +8,59 @@ import (
 	"network-block-operator/tests/factory"
 )
 
-func withBlock(entries ...v1.Entry) func(*v1.NetworkBlock) {
-	return func(b *v1.NetworkBlock) { b.Spec.Block = entries }
-}
-
 func TestADirectionLeftOutDefaultsToIngress(t *testing.T) {
 	cluster := tests.New(t)
 
-	cluster.Create(factory.NetworkBlock(func(b *v1.NetworkBlock) { b.Spec.Direction = "" }))
+	cluster.Create(factory.NetworkBlock(factory.WithDirection("")))
 
-	if got := cluster.Get[v1.NetworkBlock]("no-cloudflare").Spec.Direction; got != "ingress" {
-		t.Errorf("Spec.Direction = %q, want %q", got, "ingress")
+	if got := cluster.Get[v1.NetworkBlock]("no-cloudflare").Spec.Direction; got != v1.Ingress {
+		t.Errorf("Spec.Direction = %q, want %q", got, v1.Ingress)
 	}
 }
 
 func TestAnEntryWithBothAProviderAndACIDRIsRejected(t *testing.T) {
 	cluster := tests.New(t)
 
-	cluster.AssertCreateRejected(factory.NetworkBlock(withBlock(v1.Entry{Provider: "aws", CIDR: "1.1.1.1/32"})), "Set either provider or cidr.")
+	cluster.AssertCreateRejected(factory.NetworkBlock(factory.WithBlock(v1.Entry{Provider: "aws", CIDR: "1.1.1.1/32"})), "Set either provider or cidr.")
 }
 
 func TestAnEntryWithNeitherAProviderNorACIDRIsRejected(t *testing.T) {
 	cluster := tests.New(t)
 
-	cluster.AssertCreateRejected(factory.NetworkBlock(withBlock(v1.Entry{})), "Set either provider or cidr.")
+	cluster.AssertCreateRejected(factory.NetworkBlock(factory.WithBlock(v1.Entry{})), "Set either provider or cidr.")
 }
 
 func TestRegionsAndServicesWithoutAProviderAreRejected(t *testing.T) {
 	cluster := tests.New(t)
 
-	cluster.AssertCreateRejected(factory.NetworkBlock(withBlock(v1.Entry{CIDR: "1.1.1.1/32", Regions: []string{"eu"}})), "Regions and services need a provider.")
-	cluster.AssertCreateRejected(factory.NetworkBlock(withBlock(v1.Entry{CIDR: "1.1.1.1/32", Services: []string{"EC2"}})), "Regions and services need a provider.")
+	cluster.AssertCreateRejected(factory.NetworkBlock(factory.WithBlock(v1.Entry{CIDR: "1.1.1.1/32", Regions: []string{"eu"}})), "Regions and services need a provider.")
+	cluster.AssertCreateRejected(factory.NetworkBlock(factory.WithBlock(v1.Entry{CIDR: "1.1.1.1/32", Services: []string{"EC2"}})), "Regions and services need a provider.")
 }
 
 func TestRegionsAndServicesWithAProviderAreAccepted(t *testing.T) {
 	cluster := tests.New(t)
 
-	cluster.Create(factory.NetworkBlock(withBlock(v1.Entry{Provider: "aws", Regions: []string{"eu-west-1"}, Services: []string{"EC2"}})))
+	cluster.Create(factory.NetworkBlock(factory.WithBlock(v1.Entry{Provider: "aws", Regions: []string{"eu-west-1"}, Services: []string{"EC2"}})))
 }
 
 func TestAnUnknownProviderIsRejected(t *testing.T) {
 	cluster := tests.New(t)
 
-	cluster.AssertCreateRejected(factory.NetworkBlock(withBlock(v1.Entry{Provider: "hetzner"})), "Unsupported value")
+	cluster.AssertCreateRejected(factory.NetworkBlock(factory.WithBlock(v1.Entry{Provider: "hetzner"})), "Unsupported value")
 }
 
 func TestACIDRThatIsNotIPv4IsRejected(t *testing.T) {
 	cluster := tests.New(t)
 
 	for _, cidr := range []string{"2001:db8::/32", "1.1.1.1", "1.1.1.256/32", "1.1.1.1/33", "nope"} {
-		cluster.AssertCreateRejected(factory.NetworkBlock(withBlock(v1.Entry{CIDR: cidr})), "should match")
+		cluster.AssertCreateRejected(factory.NetworkBlock(factory.WithBlock(v1.Entry{CIDR: cidr})), "should match")
 	}
 }
 
 func TestADirectionOutsideTheListIsRejected(t *testing.T) {
 	cluster := tests.New(t)
 
-	cluster.AssertCreateRejected(factory.NetworkBlock(func(b *v1.NetworkBlock) { b.Spec.Direction = "sideways" }), "Unsupported value")
+	cluster.AssertCreateRejected(factory.NetworkBlock(factory.WithDirection("sideways")), "Unsupported value")
 }
 
 func TestABlockNeedsBetweenOneAndFiftyEntries(t *testing.T) {
@@ -74,7 +70,7 @@ func TestABlockNeedsBetweenOneAndFiftyEntries(t *testing.T) {
 		fifty[i] = v1.Entry{CIDR: "10.0.0.0/8"}
 	}
 
-	cluster.AssertCreateRejected(factory.NetworkBlock(withBlock([]v1.Entry{}...)), "should have at least 1 items")
-	cluster.AssertCreateRejected(factory.NetworkBlock(withBlock(append(fifty, v1.Entry{CIDR: "10.0.0.0/8"})...)), "must have at most 50 items")
-	cluster.Create(factory.NetworkBlock(withBlock(fifty...)))
+	cluster.AssertCreateRejected(factory.NetworkBlock(factory.WithBlock([]v1.Entry{}...)), "should have at least 1 items")
+	cluster.AssertCreateRejected(factory.NetworkBlock(factory.WithBlock(append(fifty, v1.Entry{CIDR: "10.0.0.0/8"})...)), "must have at most 50 items")
+	cluster.Create(factory.NetworkBlock(factory.WithBlock(fifty...)))
 }

@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/capstan-operator/capstan/date"
 	"github.com/capstan-operator/capstan/httpclient"
 )
 
@@ -33,19 +34,14 @@ type source struct {
 	parse func(*httpclient.Response) ([]Range, error)
 }
 
-var sources = map[string]source{
-	"aws":        {"https://ip-ranges.amazonaws.com/ip-ranges.json", parseAWS},
-	"google":     {"https://www.gstatic.com/ipranges/cloud.json", parseGoogle},
-	"cloudflare": {"https://www.cloudflare.com/ips-v4", parseCloudflare},
-}
-
 // Providers fetches the ranges over HTTP. It keeps what it fetched, and serves the last known ranges when a fetch fails.
 type Providers struct {
 	HTTP   *httpclient.Client
 	MaxAge time.Duration
 
-	mu    sync.Mutex
-	known map[string]fetched
+	sources map[string]source
+	mu      sync.Mutex
+	known   map[string]fetched
 }
 
 type fetched struct {
@@ -55,12 +51,20 @@ type fetched struct {
 
 // NewProviders returns Providers that fetch a provider again once its ranges are older than an hour.
 func NewProviders(client *httpclient.Client) *Providers {
-	return &Providers{HTTP: client, MaxAge: time.Hour}
+	return &Providers{
+		HTTP:   client,
+		MaxAge: time.Hour,
+		sources: map[string]source{
+			"aws":        {"https://ip-ranges.amazonaws.com/ip-ranges.json", parseAWS},
+			"google":     {"https://www.gstatic.com/ipranges/cloud.json", parseGoogle},
+			"cloudflare": {"https://www.cloudflare.com/ips-v4", parseCloudflare},
+		},
+	}
 }
 
 // Ranges returns the ranges of provider.
 func (p *Providers) Ranges(ctx context.Context, provider string) ([]Range, error) {
-	src, ok := sources[provider]
+	src, ok := p.sources[provider]
 	if !ok {
 		return nil, fmt.Errorf("%w: unknown provider %q", ErrUnavailable, provider)
 	}
@@ -68,8 +72,9 @@ func (p *Providers) Ranges(ctx context.Context, provider string) ([]Range, error
 	p.mu.Lock()
 	defer p.mu.Unlock()
 
+	now := date.Now(ctx)
 	last, seen := p.known[provider]
-	if seen && time.Since(last.at) < p.MaxAge {
+	if seen && now.Sub(last.at) < p.MaxAge {
 		return last.ranges, nil
 	}
 
@@ -79,7 +84,7 @@ func (p *Providers) Ranges(ctx context.Context, provider string) ([]Range, error
 		if p.known == nil {
 			p.known = map[string]fetched{}
 		}
-		p.known[provider] = fetched{ranges: ranges, at: time.Now()}
+		p.known[provider] = fetched{ranges: ranges, at: now}
 
 		return ranges, nil
 	case seen:
@@ -90,12 +95,7 @@ func (p *Providers) Ranges(ctx context.Context, provider string) ([]Range, error
 }
 
 func (p *Providers) fetch(ctx context.Context, src source) ([]Range, error) {
-	client := p.HTTP
-	if client == nil {
-		client = httpclient.UserAgent("network-block-operator")
-	}
-
-	res, err := client.EnsureSuccessful().Get(ctx, src.url)
+	res, err := p.HTTP.EnsureSuccessful().Get(ctx, src.url)
 	if err != nil {
 		return nil, err
 	}

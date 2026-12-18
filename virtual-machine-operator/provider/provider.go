@@ -11,14 +11,25 @@ import (
 
 var calls = operator.Histogram("vmoperator_provider_call_duration_seconds", "Calls to the provider API.", "operation")
 
+// Phase is the state of a machine at the provider.
+type Phase string
+
+const (
+	Provisioning Phase = "Provisioning"
+	Running      Phase = "Running"
+)
+
 // Machine is a machine as the provider describes it.
 type Machine struct {
 	ID     string `json:"id,omitempty"`
 	Image  string `json:"image"`
 	CPU    int    `json:"cpu"`
 	Memory string `json:"memory"`
-	Phase  string `json:"phase,omitempty"`
+	Phase  Phase  `json:"phase,omitempty"`
 }
+
+// IsRunning is true once the provider runs the machine.
+func (m Machine) IsRunning() bool { return m.Phase == Running }
 
 // Client calls the provider API.
 type Client struct {

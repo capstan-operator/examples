@@ -7,6 +7,9 @@ import (
 	"github.com/capstan-operator/capstan/schema"
 )
 
+// TokenKey is the key of the token Secret that holds the token.
+const TokenKey = "token"
+
 // SecretStore is a key-value API that holds the remote values.
 type SecretStore struct {
 	operator.Resource

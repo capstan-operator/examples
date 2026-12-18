@@ -10,7 +10,7 @@ import (
 
 // RequirePasswordSecret refuses a Postgres whose password Secret does not exist.
 func RequirePasswordSecret(r *operator.Request, pg, _ *v1.Postgres) error {
-	if pg.Spec.PasswordSecret == "" || r.Exists[corev1.Secret](pg.Spec.PasswordSecret) {
+	if makesOwnPassword(pg) || r.Exists[corev1.Secret](pg.Spec.PasswordSecret) {
 		return nil
 	}
 

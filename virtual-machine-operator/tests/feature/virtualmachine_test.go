@@ -5,12 +5,12 @@ import (
 	"testing"
 
 	corev1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"github.com/capstan-operator/capstan/httpclienttest"
 	"github.com/capstan-operator/capstan/operatortest"
 
 	v1 "virtual-machine-operator/api/v1"
+	"virtual-machine-operator/controllers/virtualmachine"
 	"virtual-machine-operator/tests"
 	"virtual-machine-operator/tests/factory"
 )
@@ -35,9 +35,9 @@ func TestAMachineIsProvisioningUntilTheProviderSaysRunning(t *testing.T) {
 	cluster.Create(factory.ProviderConfig())
 	cluster.Create(factory.VirtualMachine())
 
-	cluster.AssertCondition[v1.VirtualMachine]("web", "Ready", metav1.ConditionFalse, "Provisioning")
+	cluster.AssertNotReady[v1.VirtualMachine]("web", virtualmachine.ReasonMachineStarting)
 	running.Store(true)
-	cluster.AssertCondition[v1.VirtualMachine]("web", "Ready", metav1.ConditionTrue, "Running")
+	cluster.AssertReady[v1.VirtualMachine]("web", virtualmachine.ReasonRunning)
 	cluster.AssertThat[corev1.Secret]("web-connection", "holds the id", func(s *corev1.Secret) bool {
 		return string(s.Data["id"]) == "vm-1"
 	})
@@ -54,7 +54,7 @@ func TestEveryCreateCarriesTheResourceUIDAsIdempotencyKey(t *testing.T) {
 
 	cluster.Create(factory.VirtualMachine())
 
-	cluster.AssertCondition[v1.VirtualMachine]("web", "Ready", metav1.ConditionTrue, "Running")
+	cluster.AssertReady[v1.VirtualMachine]("web", virtualmachine.ReasonRunning)
 	uid := string(cluster.Get[v1.VirtualMachine]("web").UID)
 	fake.AssertSent(func(req *httpclienttest.Request) bool {
 		return req.Method == "POST" && req.HasHeader("Idempotency-Key", uid) && req.HasHeader("Authorization", "Bearer root")
@@ -68,7 +68,7 @@ func TestDeletingTheResourceDeletesTheMachine(t *testing.T) {
 	cluster.Create(factory.TokenSecret())
 	cluster.Create(factory.ProviderConfig())
 	cluster.Create(factory.VirtualMachine())
-	cluster.AssertCondition[v1.VirtualMachine]("web", "Ready", metav1.ConditionTrue, "Running")
+	cluster.AssertReady[v1.VirtualMachine]("web", virtualmachine.ReasonRunning)
 
 	cluster.Delete[v1.VirtualMachine]("web")
 
@@ -81,7 +81,7 @@ func TestAMissingProviderConfigIsNotReady(t *testing.T) {
 
 	cluster.Create(factory.VirtualMachine())
 
-	cluster.AssertCondition[v1.VirtualMachine]("web", "Ready", metav1.ConditionFalse, "ProviderConfigMissing")
+	cluster.AssertNotReady[v1.VirtualMachine]("web", "ProviderConfigMissing")
 }
 
 func TestAMissingTokenSecretIsNotReady(t *testing.T) {
@@ -90,19 +90,19 @@ func TestAMissingTokenSecretIsNotReady(t *testing.T) {
 
 	cluster.Create(factory.VirtualMachine())
 
-	cluster.AssertCondition[v1.VirtualMachine]("web", "Ready", metav1.ConditionFalse, "SecretMissing")
+	cluster.AssertNotReady[v1.VirtualMachine]("web", "SecretMissing")
 }
 
 func TestAProviderConfigCreatedLaterMakesTheMachineProgress(t *testing.T) {
 	cluster, fake := booted(t)
 	fake.Respond("provider.test/vms", httpclienttest.JSON(map[string]string{"id": "vm-1", "phase": "Running"}))
 	cluster.Create(factory.VirtualMachine())
-	cluster.AssertCondition[v1.VirtualMachine]("web", "Ready", metav1.ConditionFalse, "ProviderConfigMissing")
+	cluster.AssertNotReady[v1.VirtualMachine]("web", "ProviderConfigMissing")
 
 	cluster.Create(factory.TokenSecret())
 	cluster.Create(factory.ProviderConfig())
 
-	cluster.AssertCondition[v1.VirtualMachine]("web", "Ready", metav1.ConditionTrue, "Running")
+	cluster.AssertReady[v1.VirtualMachine]("web", virtualmachine.ReasonRunning)
 }
 
 func TestAProviderErrorIsNotReadyAndCreatesNoSecret(t *testing.T) {
@@ -113,6 +113,6 @@ func TestAProviderErrorIsNotReadyAndCreatesNoSecret(t *testing.T) {
 
 	cluster.Create(factory.VirtualMachine())
 
-	cluster.AssertCondition[v1.VirtualMachine]("web", "Ready", metav1.ConditionFalse, "ProviderFailed")
+	cluster.AssertNotReady[v1.VirtualMachine]("web", virtualmachine.ReasonProviderFailed)
 	cluster.AssertMissing[corev1.Secret]("web-connection")
 }
