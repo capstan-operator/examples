@@ -78,7 +78,3 @@ func (*NetworkBlock) Columns() []operator.Column {
 		{Name: "Policies", Type: "integer", JSONPath: ".status.policies"},
 	}
 }
-
-func init() {
-	operator.Register(GroupVersion, &NetworkBlock{})
-}

@@ -58,7 +58,3 @@ func (*Postgres) ShortNames() []string { return []string{"pg"} }
 func (*Postgres) Columns() []operator.Column {
 	return []operator.Column{{Name: "Endpoint", JSONPath: ".status.endpoint"}}
 }
-
-func init() {
-	operator.Register(GroupVersion, &Postgres{})
-}

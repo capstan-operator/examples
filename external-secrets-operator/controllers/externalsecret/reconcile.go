@@ -41,10 +41,10 @@ func Reconcile(r *operator.Request, es *v1.ExternalSecret) *operator.Result {
 
 	values, err := services.From(r).Vault(store.Spec.Server, string(token.Data["token"])).Read(r, es.Spec.Data, es.Spec.DataFrom)
 	if err != nil {
-		syncs.With(es.Namespace, "error").Inc()
+		syncs.With(r, es.Namespace, "error").Inc()
 		return operator.NotReady("SecretSyncedError", err)
 	}
-	syncs.With(es.Namespace, "ok").Inc()
+	syncs.With(r, es.Namespace, "ok").Inc()
 
 	data, err := render(es.Spec.Target.Template, values)
 	if err != nil {

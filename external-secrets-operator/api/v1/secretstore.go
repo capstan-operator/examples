@@ -31,7 +31,3 @@ func (s *SecretStoreSpec) Rules() schema.Rules {
 }
 
 func (*SecretStore) ShortNames() []string { return []string{"ss"} }
-
-func init() {
-	operator.Register(GroupVersion, &SecretStore{})
-}
