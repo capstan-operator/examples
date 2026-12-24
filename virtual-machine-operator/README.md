@@ -4,7 +4,7 @@ Provisions and deletes external virtual machines through an HTTP provider API us
 
 ## How it works
 
-- Reads the `ProviderConfig` and auth token `Secret`, creates the VM with an idempotency key over `httpclient`, and polls with `NotReadyf("Provisioning", ...)` until it is running.
+- Reads the `ProviderConfig` and auth token `Secret`, creates the VM with an idempotency key over `httpclient`, and polls with `NotReady("Provisioning", ...)` until it is running.
 - Applies a `<name>-connection` `Secret` with the provider machine ID and records call latency in a Prometheus histogram.
 - Uses a finalizer to delete the external VM before releasing the Kubernetes resource, with controller concurrency set to 5.
 - Includes a `fake-api` console command to run an in-memory provider locally.

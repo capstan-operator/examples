@@ -18,7 +18,7 @@ import (
 	"postgres-operator/tests/factory"
 )
 
-func reconcile(t *testing.T, pg *v1.Postgres, opts ...operatortest.Option) *operatortest.Outcome {
+func reconcile(t *testing.T, pg *v1.Postgres, opts ...operatortest.ReconcileOption) *operatortest.Outcome {
 	t.Helper()
 	opts = append(opts, operatortest.WithServices(&services.Services{}))
 
