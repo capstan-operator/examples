@@ -106,17 +106,15 @@
                         "16",
                         "17"
                       ],
-                      "type": "string",
-                      "x-kubernetes-validations": [
-                        {
-                          "message": "version is immutable",
-                          "rule": "self == oldSelf"
-                        }
-                      ]
+                      "type": "string"
                     }
                   },
                   "type": "object",
                   "x-kubernetes-validations": [
+                    {
+                      "message": "version is immutable",
+                      "rule": "has(self.version) == has(oldSelf.version) \u0026\u0026 (!has(self.version) || self.version == oldSelf.version)"
+                    },
                     {
                       "message": "storage cannot shrink",
                       "rule": "quantity(string(self.storage)).compareTo(quantity(string(oldSelf.storage))) \u003e= 0"

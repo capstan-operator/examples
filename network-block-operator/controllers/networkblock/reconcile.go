@@ -31,7 +31,7 @@ func Reconcile(r *operator.Request, block *v1.NetworkBlock) *operator.Result {
 		return operator.NotReady(ReasonProviderUnavailable, err).RequeueAfter(retryAfter)
 	}
 	if len(prefixes) > MaxRanges {
-		return operator.NotReadyf(
+		return operator.NotReady(
 			ReasonTooManyRanges,
 			"%d ranges after merging, the limit is %d",
 			len(prefixes),

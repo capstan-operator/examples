@@ -21,7 +21,7 @@ const (
 // Reconcile applies the Secret, the Service and the StatefulSet of a Postgres.
 func Reconcile(r *operator.Request, pg *v1.Postgres) *operator.Result {
 	if pg.Spec.Paused {
-		return operator.NotReadyf(ReasonPaused, "changes are frozen")
+		return operator.NotReady(ReasonPaused, "changes are frozen")
 	}
 
 	pg.Status.Endpoint = fmt.Sprintf("%s.%s.svc.cluster.local:%d", pg.Name, pg.Namespace, port)

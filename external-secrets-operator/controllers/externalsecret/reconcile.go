@@ -40,7 +40,7 @@ func Reconcile(r *operator.Request, es *v1.ExternalSecret) *operator.Result {
 		return operator.Fail(err)
 	}
 	if store == nil {
-		return operator.NotReadyf(ReasonStoreMissing, "SecretStore %s does not exist", es.Spec.SecretStoreRef)
+		return operator.NotReady(ReasonStoreMissing, "SecretStore %s does not exist", es.Spec.SecretStoreRef)
 	}
 
 	token, err := r.Require[corev1.Secret](store.Spec.TokenSecretRef)
@@ -60,11 +60,11 @@ func Reconcile(r *operator.Request, es *v1.ExternalSecret) *operator.Result {
 		return operator.NotReady(ReasonTemplateFailed, err)
 	}
 	if existing != nil && immutable(existing) && changed(existing, data) {
-		return operator.NotReadyf(ReasonSecretImmutable, "the Secret is immutable and its values changed")
+		return operator.NotReady(ReasonSecretImmutable, "the Secret is immutable and its values changed")
 	}
 
 	if es.Spec.Target.CreationPolicy == v1.CreationMerge && existing == nil {
-		return operator.NotReadyf(ReasonTargetMissing, "Secret %s does not exist", es.TargetName())
+		return operator.NotReady(ReasonTargetMissing, "Secret %s does not exist", es.TargetName())
 	}
 
 	es.Status.RefreshTime = metav1.NewTime(date.Now(r))
