@@ -10,6 +10,16 @@ Five example Kubernetes operators built with [Capstan](https://capstan-operator.
 | [team-operator](team-operator/) | `Team` (`platform.acme.io/v1alpha1`) | Cluster-scoped owner of a namespace, `RoleBinding`, `ResourceQuota` and `NetworkPolicy`, schema defaults and rules, printer column |
 | [virtual-machine-operator](virtual-machine-operator/) | `VirtualMachine`, `ProviderConfig` (`compute.acme.io/v1`) | External API provisioning, finalizer cleanup, concurrency limit, Prometheus histogram, custom command |
 
+## Develop
+
+Install [mise](https://mise.jdx.dev/), then run:
+
+```sh
+mise install
+```
+
+This installs Go, golangci-lint and pre-commit, and sets up the git hooks. Commits run the format, vet, tidy and lint checks. Pushes run the tests. Each check runs only in the modules with changed files.
+
 ## Run tests
 
 Each folder is its own Go module.

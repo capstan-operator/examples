@@ -1,0 +1,40 @@
+repos:
+  - repo: local
+    hooks:
+      - id: gofmt
+        name: gofmt
+        entry: scripts/per-module.sh 'test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }'
+        language: system
+        require_serial: true
+        types: [go]
+      - id: go-vet
+        name: go vet
+        entry: scripts/per-module.sh 'go vet ./...'
+        language: system
+        require_serial: true
+        types: [go]
+      - id: go-mod-tidy
+        name: go mod tidy
+        entry: scripts/per-module.sh 'go mod tidy -diff'
+        language: system
+        require_serial: true
+        files: '(\.go|go\.mod|go\.sum)$'
+      - id: go-fix
+        name: go fix
+        entry: scripts/per-module.sh 'diff=$(go fix -diff ./... 2>/dev/null) || true; test -z "$diff" || { echo "$diff"; exit 1; }'
+        language: system
+        require_serial: true
+        types: [go]
+      - id: golangci-lint
+        name: golangci-lint
+        entry: scripts/per-module.sh 'golangci-lint run ./...'
+        language: system
+        require_serial: true
+        files: '(\.go|\.golangci\.yml)$'
+      - id: go-test
+        name: go test
+        entry: scripts/per-module.sh 'go test ./...'
+        language: system
+        require_serial: true
+        types: [go]
+        stages: [pre-push]
