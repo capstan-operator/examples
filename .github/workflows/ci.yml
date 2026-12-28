@@ -33,10 +33,21 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/setup-go@v7
+      - uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d # v5.7.1
         with:
-          go-version-file: ${{ matrix.module }}/go.mod
-          cache-dependency-path: ${{ matrix.module }}/go.sum
+          install_args: go
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          MISE_NO_HOOKS: "1"
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: go-${{ runner.os }}-${{ hashFiles('mise.toml', format('{0}/go.sum', matrix.module)) }}
+          restore-keys: |
+            go-${{ runner.os }}-
 
       - name: Check go.mod is tidy
         run: go mod tidy -diff
@@ -66,10 +77,21 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/setup-go@v7
+      - uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d # v5.7.1
         with:
-          go-version-file: ${{ matrix.module }}/go.mod
-          cache-dependency-path: ${{ matrix.module }}/go.sum
+          install_args: go golangci-lint
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          MISE_NO_HOOKS: "1"
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: go-${{ runner.os }}-${{ hashFiles('mise.toml', format('{0}/go.sum', matrix.module)) }}
+          restore-keys: |
+            go-${{ runner.os }}-
 
       - name: Fix
         working-directory: ${{ matrix.module }}
@@ -77,7 +99,6 @@ jobs:
           diff=$(go fix -diff ./... 2>/dev/null) || true
           test -z "$diff" || { echo "$diff"; echo "go fix would change the code: run go fix ./... and commit"; exit 1; }
 
-      - uses: golangci/golangci-lint-action@v9
-        with:
-          version: v2.16.0
-          working-directory: ${{ matrix.module }}
+      - name: Lint
+        working-directory: ${{ matrix.module }}
+        run: golangci-lint run
